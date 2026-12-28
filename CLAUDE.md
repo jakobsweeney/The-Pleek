@@ -51,7 +51,10 @@ public API. The sound system demonstrates this pattern:
 
 - `src/client/Sounds/init.luau` -- sound manager implementation
 - `src/client/Sounds/Replication.luau` -- network replication adapter
+- `src/client/Core/Keybind.luau` -- named action input routing and holds
+- `src/client/Core/Character/Character.luau` -- local character lifecycle tracker
 - `src/client/Front/Scale.luau` -- client UI scaling
+- `src/client/Front/TouchButtons.luau` -- touch buttons generated from `Configs.Actions`
 
 Use `RunService:IsClient()` or appropriate runtime guards before server-only
 work. Never put server authority or DataStore access here.
@@ -219,6 +222,7 @@ Reusable modules available to both realms:
 - `Runtime/` -- steppers, timers, and raw library operations
 - `Maid.luau` -- connection and object cleanup
 - `Value.luau` -- observable typed state
+- `Types.luau` -- shared exported types for packages and content rigs
 - `GetLocalGui.luau`, `NetTypes.luau` -- shared UI/network types and helpers
 
 Shared modules must not access realm-only services or assume client-only/server-
@@ -232,6 +236,7 @@ Static configuration and feature/environment state:
 - `Constants/` -- project-wide constants
 - `FFlags/` -- runtime feature flags and state
 - `Sound/` -- channels, presets, and sound manifest
+- `Actions.luau` -- named input actions and optional touch button definitions
 
 Keep data definitions here instead of embedding repeated values in gameplay
 modules. Runtime mutable state belongs in `FFlags/` or a purpose-built state
@@ -425,6 +430,120 @@ tween:Play(false, targetPlayer)
 `QueuePlay` waits behind the latest tween requested for the same instance.
 Use `shouldYield = true` only on the server for code that should wait for the
 proxy's simulated finish time.
+
+## Action, keybind, and touch API examples
+
+### Actions config
+
+`src/config/Actions.luau` defines the named actions accepted by `Keybind` and
+optional touch buttons rendered by `TouchButtons`. Each action supports
+`Keyboard` (`KeyCode | UserInputType` list), `Gamepad` (`KeyCode` list), and
+`Touch` (`Text`, `Position`, `Size`). When adding an action, also extend the
+exported `ActionName` union and export any needed types.
+
+```lua
+local Actions = require(ReplicatedStorage.Configs.Actions)
+
+local interact = Actions.Interact
+local touch = interact.Touch -- { Text, Position, Size } or nil
+```
+
+### Keybind
+
+`src/client/Core/Keybind.luau` routes keyboard/gamepad input to actions from
+`Configs.Actions` and tracks held inputs per source. `Bind` returns an unbind
+function; `Start` runs when the first source for the action goes down and
+`Stop` when the last one is released.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Keybind = require(ReplicatedStorage.Scene.Core.Keybind)
+
+local unbind = Keybind.Bind("Sprint", {
+	Start = function()
+		print("sprint on")
+	end,
+	Stop = function()
+		print("sprint off")
+	end,
+})
+
+unbind()
+```
+
+Handlers are invoked with `task.spawn`. Unbinding an active listener calls its
+`Stop` handler. `Bind` asserts that the action exists in `Configs.Actions`.
+
+For custom input sources, such as on-screen controls, call the public
+`Press(action, source)` and `Release(source)` APIs. The same `source` key must
+be passed to both. Keyboard/gamepad listeners ignore `gameProcessed` input and
+release all held sources when window focus or the game menu opens.
+
+```lua
+Keybind.Press("Interact", inputObject)
+Keybind.Release(inputObject)
+```
+
+### TouchButtons
+
+`src/client/Front/TouchButtons.luau` is auto-loaded by the client loader. It
+creates a `TouchButtons` ScreenGui in `PlayerGui`, adds a `TextButton` for every
+action that has a `Touch` config, and calls `Keybind.Press(name, input)` on
+touch `Begin`. The screen is enabled only while
+`UserInputService.PreferredInput == Enum.PreferredInput.Touch`; it returns no
+public API.
+
+### Character
+
+`src/client/Core/Character/Character.luau` tracks the local player's current
+character. A character is only exposed after its `Humanoid`,
+`HumanoidRootPart`, and `Head` exist; loading times out after 30 seconds with a
+warning.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Character = require(ReplicatedStorage.Scene.Core.Character.Character)
+
+local unbind = Character.BindToCharacter(function(
+	character,
+	humanoid,
+	humanoidRootPart,
+	head
+)
+	print(`Loaded {character.Name}`)
+end)
+
+local current = Character.GetCharacter() -- returns nil if not loaded
+local loaded = Character.GetCharacter(true) -- yields until a character loads
+
+unbind()
+```
+
+`BindToCharacter` validates that the callback is a function, runs immediately
+for an already-loaded character, and returns an unbind function that is safe to
+call more than once. Callbacks run asynchronously. The module connects to the
+local player's `CharacterAdded` and `CharacterRemoving` events itself.
+
+### Shared types
+
+`src/lib/shared/Types.luau` exports type aliases backed by the Wally packages
+and the content rig (`ReplicatedStorage.Content.Prefabs.Other.Rig`). The module
+returns a sentinel value, so use it for type annotations only and do not read
+runtime fields from it. Requiring it assumes `ReplicatedStorage.Content` and the
+rig prefab exist at runtime.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Types = require(ReplicatedStorage.Util.Types)
+
+local function SetupCharacter(
+	character: Types.RobloxCharacter,
+	humanoid: Types.RobloxHumanoid
+)
+	local _promise: Types.Promise
+	local _signal: Types.Signal
+end
+```
 
 ## Sound API examples
 
