@@ -23,7 +23,6 @@ local GuiService = game:GetService("GuiService")
 local Actions = require(ReplicatedStorage.Configs.Actions)
 
 type ActionName = Actions.ActionName
-type Action = Actions.Action
 
 export type Handlers = {
 	Start: (() -> ())?,
