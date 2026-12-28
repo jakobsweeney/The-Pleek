@@ -47,21 +47,10 @@ local function GetAssetFromArgs(...: string): string
 	return SpriteId
 end
 
-local function GetPawnModel(PawnName: string): Model?
-	local PawnModel = SharedContent.Pawns:FindFirstChild(PawnName)
-	if not PawnModel then
-		Logger:Warn(`Pawn model '{PawnName}' does not exist`)
-		return nil
-	end
-	return PawnModel
-end
-
 return {
 	GetAssetFromArgs = GetAssetFromArgs,
 	GetPrefabFromArgs = GetPrefabFromArgs,
 	GetPrefabFromPath = GetPrefabFromPath,
-
-	GetPawnModel = GetPawnModel,
 
 	Assets = Assets,
 }
