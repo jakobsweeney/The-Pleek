@@ -1,0 +1,41 @@
+{
+  "name": "Architect",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Packages": {
+        "$path": "pkgs"
+      },
+      "Util": {
+        "$path": "src/lib/shared"
+      },
+      "Scene": {
+        "$path": "src/client"
+      },
+      "Configs": {
+        "$path": "src/config"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Scene": {
+          "$path": "src/loaders/client"
+        }
+      }
+    },
+    "ServerStorage": {
+      "Scene": {
+        "$path": "src/server"
+      },
+      "Util": {
+        "$path": "src/lib/server"
+      }
+    },
+    "ServerScriptService": {
+      "Scene": {
+        "$path": "src/loaders/server"
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+enum EasingStyle = { Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular, Cubic }
+enum EasingDirection = { In, Out, InOut }
+
+struct TweenInfoData {
+	Time: f32,
+	EasingStyle: EasingStyle,
+	EasingDirection: EasingDirection,
+	RepeatCount: i32,
+	Reverses: boolean,
+	DelayTime: f32,
+}
+
+map PropertyTable = { [string]: unknown }
+
+struct InstanceData {
+	Instance: Instance?,
+}
+
+struct RunTweenData {
+	Instance: Instance?,
+	Info: TweenInfoData,
+	Properties: PropertyTable,
+}
+
+event RunTween {
+	From: Server,
+	Type: Reliable,
+	Call: SingleSync,
+	Data: RunTweenData,
+}
+
+event QueueTween {
+	From: Server,
+	Type: Reliable,
+	Call: SingleSync,
+	Data: RunTweenData,
+}
+
+event PauseTween {
+	From: Server,
+	Type: Reliable,
+	Call: SingleSync,
+	Data: InstanceData,
+}
+
+event StopTween {
+	From: Server,
+	Type: Reliable,
+	Call: SingleSync,
+	Data: InstanceData,
+}

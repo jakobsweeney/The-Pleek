@@ -1,0 +1,14 @@
+-- Sound.blink
+struct PlaySoundData {
+	Parent: Instance(BasePart)?,
+	Channel: string,
+	Asset: string,
+	DestroyDelay: u16?,
+}
+
+event PlaySound {
+	From: Server,
+	Type: Reliable,
+	Call: SingleSync,
+	Data: PlaySoundData,
+}

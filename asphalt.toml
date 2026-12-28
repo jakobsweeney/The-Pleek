@@ -1,0 +1,13 @@
+#:schema https://raw.githubusercontent.com/jackTabsCode/asphalt/refs/heads/main/schema.json
+
+[creator]
+type = "group"
+id = 6626969
+
+[codegen]
+typescript = false
+style = "flat"
+
+[inputs.assets]
+path = "assets/**/*"
+output_path = "src/lib/shared/AssetPipeline"
