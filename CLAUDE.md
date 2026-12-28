@@ -8,7 +8,9 @@ game source. The project uses strict Luau where practical and has no obvious
 automated test suite at present.
 
 Read [README.md](./README.md) and [NETWORK.md](./NETWORK.md) before making
-networking or project setup changes.
+networking or project setup changes. Read [OPTIMIZATION.md](./OPTIMIZATION.md)
+before changing hot paths, low-level runtime code, table-heavy code, or `RawLib`
+usage.
 
 ## Rojo structure
 
