@@ -7,7 +7,7 @@ Studio by Rojo. Source is under `src/`; generated/package data is separate from
 game source. The project uses strict Luau where practical and has no obvious
 automated test suite at present.
 
-Read [README.md](/README.md) and [NETWORK.md](/NETWORK.md) before making
+Read [README.md](./README.md) and [NETWORK.md](./NETWORK.md) before making
 networking or project setup changes.
 
 ## Rojo structure
