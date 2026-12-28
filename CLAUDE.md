@@ -224,7 +224,6 @@ logger:Warn("Missing pawn {Pawn}", pawnName)
 local AssetPipeline = require(ReplicatedStorage.Util.AssetPipeline)
 local cursor = AssetPipeline.GetAssetFromArgs("images", "UI", "Cursor.png")
 local prefab = AssetPipeline.GetPrefabFromPath("Characters/LudoPawn")
-local pawnModel = AssetPipeline.GetPawnModel("Pawn")
 ```
 
 Do not edit `src/lib/shared/AssetPipeline/assets.luau`; regenerate it with
