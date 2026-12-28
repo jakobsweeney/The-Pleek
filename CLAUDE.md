@@ -10,7 +10,7 @@ automated test suite at present.
 Read [README.md](./README.md) and [NETWORK.md](./NETWORK.md) before making
 networking or project setup changes. Read [OPTIMIZATION.md](./OPTIMIZATION.md)
 before changing hot paths, low-level runtime code, table-heavy code, or `RawLib`
-usage.
+usage. Read [SCRIPT_STYLE.md](./SCRIPT_STYLE.md) for script styling rules.
 
 ## Rojo structure
 
