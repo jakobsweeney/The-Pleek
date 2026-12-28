@@ -37,8 +37,9 @@ represented in `default.project.json`.
   assuming import order.
 - The server sets `workspace.ServerStarted` after its Scene modules are loaded.
   The client waits for this attribute before starting its bootstrap.
-- `src/lib/server/` exists in the project structure but is currently empty.
-  Server-only shared code belongs there when it is added and mapped by Rojo.
+- `src/lib/server/` is currently absent in the filesystem but is already mapped
+  by `default.project.json` to `ServerStorage.Util`. Server-only shared code
+  belongs there when it is added.
 
 ## Folder guide
 
@@ -55,11 +56,157 @@ public API. The sound system demonstrates this pattern:
 Use `RunService:IsClient()` or appropriate runtime guards before server-only
 work. Never put server authority or DataStore access here.
 
+#### Client folder organization
+
+Divide `src/client/` by responsibility, not by implementation size. The folder
+name should describe what the code owns, and a folder should have one primary
+purpose.
+
+- `Front/` -- visible player-facing UI and presentation: GUI controllers,
+  settings, menus, screens, HUD modules, UI scaling, input-to-UI adapters, and
+  visual state. Code in this folder may listen to player input and maintain UI
+  state, but it must not become the authority for gameplay decisions.
+- `Core/` -- invisible client runtime/backend code: client state management,
+  prediction, input routing, local replication, camera orchestration,
+  session/client lifecycle, caches, and coordination between visible features.
+- `Sounds/` -- audio behavior and sound replication.
+- Feature folders may be used when a gameplay feature is large enough to have
+  several modules, for example `Inventory/`, `Character/`, or `Lobby/`. Split a
+  feature by role when it has meaningful internal structure.
+
+`Core/` is for code players do not directly see; `Front/` is for code players
+see or interact with. They are not replacement names for arbitrary folders:
+create a domain folder when the code is owned by a feature, and use `Core/` or
+`Front/` only when the responsibility matches those categories.
+
+Use this split inside client feature folders:
+
+```text
+src/client/
+├── Core/
+│   ├── Input.luau
+│   ├── LocalState.luau
+│   └── Replication.luau
+├── Front/
+│   ├── Scale.luau
+│   ├── Settings/
+│   │   ├── init.luau
+│   │   └── VolumeScreen.luau
+│   └── Screens/
+│       ├── MainMenu.luau
+│       └── PauseMenu.luau
+└── Sounds/
+    ├── init.luau
+    └── Replication.luau
+```
+
+In a feature folder:
+
+- `init.luau` may expose the public manager/API and initialize owned modules.
+- `Controller.luau` or `Core.luau` may coordinate invisible client behavior.
+- `View.luau` or `Front/` may own visible presentation.
+- Use a descriptive module name instead of a generic `Manager.luau` when the
+  system is local to one feature.
+- Do not create empty folders, placeholder modules, or parallel
+  `Front2`/`Core2` folders. Evolve the existing structure or rename through one
+  focused change.
+
+Client modules must obey these ownership boundaries:
+
+- UI modules may read client state and call public client controllers.
+- UI modules must not perform server authority, DataStore operations, or direct
+  gameplay mutation that belongs on the server.
+- Core modules may coordinate network callbacks and local state.
+- Core modules must not own GUI tree mutation or screen presentation.
+- Replication modules translate network events into module calls and cache/state
+  updates; they should not contain the feature's complete gameplay logic.
+- Sound and visual effects are client presentation, while their cause and
+  authoritative state should come from the server or a documented client state
+  model.
+
 ### `src/server/`
 
 Server-owned systems and the generated BlinkBlox server module. Gameplay code
 must validate state and client intent on the server; the client is untrusted.
 This folder currently contains `Net.luau` only.
+
+#### Server folder organization
+
+Organize `src/server/` by server responsibility:
+
+- `Core/` -- server lifecycle, session coordination, player joining/leaving,
+  shared server state, replication setup, and high-level bootstrapping.
+- `Systems/` -- reusable server subsystems such as matchmaking, persistence,
+  inventory, combat, teams, or DataStore services.
+- Feature folders such as `Lobby/`, `Combat/`, or `Progression/` -- authoritative
+  implementation owned by one gameplay feature.
+- `Net.luau` -- generated networking output only; never add handwritten server
+  gameplay logic to this file.
+
+Proposed server layout:
+
+```text
+src/server/
+├── Net.luau
+├── Core/
+│   ├── init.luau
+│   └── PlayerLifecycle.luau
+├── Systems/
+│   ├── Persistence.luau
+│   └── Matchmaking.luau
+└── Lobby/
+    ├── init.luau
+    └── LobbyState.luau
+```
+
+Server modules should validate all client input, enforce ownership and
+permissions, decide authoritative outcomes, and then replicate state or effects.
+Player-specific and shared state should be separated when one can leak or
+misrepresent another player's information.
+
+#### Choosing a location
+
+Before creating a folder, use this decision table:
+
+| Code behavior | Put it in |
+| --- | --- |
+| GUI, screens, settings, HUD, presentation | `src/client/Front/` |
+| Invisible client state, prediction, input routing | `src/client/Core/` |
+| Client-only feature implementation | `src/client/<Feature>/` |
+| Authoritative gameplay, validation, persistence | `src/server/` |
+| Shared pure logic used by client and server | `src/lib/shared/` |
+| Static values, feature flags, data | `src/config/` |
+| Network declarations | `src/router/` |
+| Third-party/vendored package | `pkgs/` |
+
+The server-authoritative row in the table is intentionally
+`src/server/`, not `src/client/` even though a similar local feature may exist
+on the client.
+
+#### Creating a new folder
+
+1. Define the folder's owner and one-sentence responsibility.
+2. Decide whether it is client-only, server-only, or shared.
+3. Use domain names (`Inventory`, `Lobby`, `Combat`) instead of generic names
+   (`Stuff`, `Utils`, `Misc`).
+4. Add the folder under the matching realm:
+   - visible client work: `src/client/Front/<Feature>/`
+   - invisible client work: `src/client/Core/` or `src/client/<Feature>/`
+   - server work: `src/server/<Feature>/` or `src/server/Systems/`
+   - shared work: `src/lib/shared/<Area>/`
+5. Add an `init.luau` only when the folder needs a public API or explicit
+   initialization.
+6. Keep a module with multiple unrelated responsibilities out of the folder;
+   split it by behavior.
+7. Add or verify the Rojo mapping. In this project, recursive source folders
+   are already placed by `default.project.json`, but nested runtime names and
+   require paths must match the file layout.
+8. Add require statements in loaders or public barrels where automatic bootstrap
+   is not enough. Remember that loaders recursively require every
+   `ModuleScript` under their Scene folder.
+
+Avoid files whose only purpose is re-exporting many unrelated modules. A barrel
+should expose a coherent subsystem, not act as a global import registry.
 
 ### `src/lib/shared/`
 
