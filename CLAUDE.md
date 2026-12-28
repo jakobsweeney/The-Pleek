@@ -98,6 +98,348 @@ BlinkBlox `.blink` source schemas:
 - `Sound.blink` owns sound remotes.
 - `Tween.blink` owns tween remotes.
 
+## Utility API examples
+
+Require utilities from their runtime paths and keep one role per module.
+
+### Runtime
+
+`ReplicatedStorage.Util.Runtime` exposes `Stepper`, `Timer`, and `RawLib`.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Util = ReplicatedStorage.Util
+
+local Runtime = require(Util.Runtime)
+local Stepper = Runtime.Stepper
+local Timer = Runtime.Timer
+
+local timer = Timer.new(5)
+
+local connection = Stepper.Heartbeat("Example", function(dt: number)
+	if timer:Expired() then
+		return
+	end
+
+	print(`Remaining simulation time: {Stepper.GetTime()}`)
+end)
+
+task.defer(connection.Disconnect, connection)
+
+Stepper.Delay(2, function()
+	print("Delayed by two timescaled seconds")
+end)
+
+Stepper.SetLocalTimescale(0.5)
+print(Stepper.GetSpeed())
+```
+
+`Stepper` does not currently export a getter for the local timescale. Use
+`LocalTimescaleChanged` and `SetLocalTimescale` for local timescale behavior.
+
+Use `Stepper.Renderstep` for client visual work and `Stepper.Heartbeat` for
+simulation work. Call `Stepper.UpdateHeartbeat(dt)` once from the system that
+owns the simulation clock. `Wait` and `Delay` apply the current timescale when
+they are called; a timescale change while already waiting does not rescale the
+existing wait.
+
+`Timer` uses `Workspace:GetServerTimeNow()` rather than elapsed RenderStepped
+time:
+
+```lua
+local timer = Timer.new(10)
+
+if timer:Expired() then
+	timer:Reset()
+end
+
+timer:Reset(3)
+timer:Expire()
+```
+
+### Observable state and cleanup
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Util = ReplicatedStorage.Util
+
+local Value = require(Util.Value)
+local Maid = require(Util.Maid)
+
+local health = Value(100)
+local maid = Maid.new()
+
+local cancel = health:onChanged(function(value: number, oldValue: number)
+	print(`Health {oldValue} -> {value}`)
+end)
+maid:Add(cancel)
+
+health:set(75)
+print(health:get())
+
+maid:LinkToInstance(workspace)
+maid:DoCleaning()
+```
+
+`onChanged` immediately invokes its callback with the current value and also
+fires future changes. Pass `true` to `Value:set` to force a notification even
+when the value is unchanged.
+
+`Maid:Add` accepts connections, threads, instances, tables with `Destroy` or
+`Disconnect`, and callable cleanup functions. `DoCleaning` or `Destroy` releases
+them; `LinkToInstance` additionally cleans when an instance is destroyed.
+
+### Math
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Mathf = require(ReplicatedStorage.Util.Math).Mathf
+
+local frameAlpha = Mathf.FrameDelta(0.1, 1 / 60)
+local smoothed = Mathf.Smooth(0, 1, 8, 1 / 60)
+local mapped = Mathf.Map(25, 0, 100, 0, 1)
+
+local choice = Mathf.GetWeighedRandom({
+	Common = 80,
+	Rare = 20,
+})
+```
+
+Use `Mathf.Map` for clamped range conversion and `Smooth` for frame-rate-
+independent exponential smoothing. Use `FrameDelta` when a multiplier already
+describes behavior over 60 FPS.
+
+### Debug and asset helpers
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Log = require(ReplicatedStorage.Util.Debug).Log
+local logger = Log:ForContext("Network"):ForContext("Replication")
+
+logger:Verbose("Payload {Payload}", payload)
+logger:Debug("Player {Player}", player.Name)
+logger:Warn("Missing pawn {Pawn}", pawnName)
+
+local AssetPipeline = require(ReplicatedStorage.Util.AssetPipeline)
+local cursor = AssetPipeline.GetAssetFromArgs("images", "UI", "Cursor.png")
+local prefab = AssetPipeline.GetPrefabFromPath("Characters/LudoPawn")
+local pawnModel = AssetPipeline.GetPawnModel("Pawn")
+```
+
+Do not edit `src/lib/shared/AssetPipeline/assets.luau`; regenerate it with
+Asphalt after changing files under `assets/`.
+
+`GetLocalGui` returns the local `GameGui` and waits if necessary:
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GetLocalGui = require(ReplicatedStorage.Util.GetLocalGui)
+local gui = GetLocalGui()
+```
+
+Call it only on the client.
+
+### Replicated tweens
+
+`src/lib/shared/Replicated/Tween.luau` creates a real `Tween` on the client and
+a networked proxy on the server.
+
+Client behavior:
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Tween = require(ReplicatedStorage.Util.Replicated).Tween
+
+local tween = Tween.new(frame, TweenInfo.new(0.25), {
+	Position = UDim2.fromScale(0.5, 0.5),
+})
+tween:Play()
+```
+
+On the client, the real Roblox Tween API is exposed, so normal `Pause` and
+`Cancel` calls remain available. The proxy API is server-side:
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Tween = require(ReplicatedStorage.Util.Replicated).Tween
+
+local tween = Tween.new(frame, TweenInfo.new(1, Enum.EasingStyle.Sine), {
+	Transparency = 0,
+})
+
+tween:QueuePlay(true)
+tween:Pause()
+tween:Stop()
+
+-- Optional player targeting:
+tween:Play(false, targetPlayer)
+```
+
+`QueuePlay` waits behind the latest tween requested for the same instance.
+Use `shouldYield = true` only on the server for code that should wait for the
+proxy's simulated finish time.
+
+## Sound API examples
+
+The sound manager lives in `src/client/Sounds/init.luau` and is available
+through `ReplicatedStorage.Scene.Sounds`. The replication module listens for
+BlinkBlox `PlaySound` events and does not need to be called directly.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundManager = require(ReplicatedStorage.Scene.Sounds)
+
+local click = SoundManager.Play(
+	"UI",
+	nil,
+	true,
+	"ui",
+	"Click"
+)
+click:FadeOut(0.25)
+click:Destroy(0.5)
+```
+
+`Play(channelName, parent, autoPlay, ...pathSegments)` resolves a sound by
+descending through `src/config/Sound/SoundManifest.luau`. It applies a matching
+preset from `SoundPresets.luau`, and supports diegetic `BasePart` parents.
+
+```lua
+local worldSfx = SoundManager.Play(
+	"SFX",
+	part,
+	true,
+	"ludo",
+	"PawnMove"
+)
+
+worldSfx:Destroy()
+```
+
+Available public handle methods:
+
+- `Play()` starts the `AudioPlayer`.
+- `FadeOut(duration?)` fades the active player out.
+- `Destroy(fadeTime?)` stops and destroys immediately, or fades then destroys.
+
+Channel mixing is public:
+
+```lua
+SoundManager.SetChannelMix("Music", 0.35)
+```
+
+Channel names must follow the nested channel hierarchy in
+`src/config/Sound/SoundChannels.luau`.
+
+Sound replication shape:
+
+```lua
+Net.Sound.PlaySound.On(function(data)
+	local handle = SoundManager.Play(
+		data.Channel,
+		data.Parent,
+		true,
+		table.unpack(string.split(data.Asset, "/"))
+	)
+	handle:Destroy(data.DestroyDelay)
+end)
+```
+
+Server-side emitters should normally call `Net.Sound.PlaySound.FireAll(...)`
+or `Fire(...)` only after the replicated scene and sound path are valid.
+
+## Networking API examples
+
+Generated APIs are based on `src/router/*.blink`. BlinkBlox listeners use
+`On`, client/server event send methods use `Fire*`, and listeners run in their
+own dispatch context.
+
+Require the generated modules only at runtime:
+
+```lua
+-- Client
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Net = require(ReplicatedStorage.Scene.Net)
+
+-- Server
+local ServerStorage = game:GetService("ServerStorage")
+local Net = require(ServerStorage.Scene.Net)
+```
+
+For `From: Server` events, subscribe on the client:
+
+```lua
+local disconnect = Net.Tween.RunTween.On(function(data)
+	print(data.Instance, data.Info.Time)
+end)
+
+disconnect()
+```
+
+An `On` result is a disconnect function. Use `SingleSync` only for one listener;
+changing schemas to `ManySync` or `ManyAsync` is required when several systems
+need to consume the same event.
+
+Fire a server-to-client sound event:
+
+```lua
+Net.Sound.PlaySound.FireAll({
+	Channel = "UI",
+	Parent = nil,
+	Asset = "ui/Click",
+	DestroyDelay = 1,
+})
+
+Net.Sound.PlaySound.Fire(player, {
+	Channel = "SFX",
+	Parent = part,
+	Asset = "ludo/PawnMove",
+	DestroyDelay = 2,
+})
+```
+
+The server also exposes `FireList({ playerA, playerB }, value)` and
+`FireExcept(playerToSkip, value)`.
+
+Replicated tween example:
+
+```lua
+-- Prefer src/lib/shared/Replicated/Tween.luau instead of calling raw
+-- tween events from gameplay code.
+Net.Tween.RunTween.FireAll({
+	Instance = frame,
+	Info = {
+		Time = 0.5,
+		EasingStyle = "Quad",
+		EasingDirection = "Out",
+		RepeatCount = 0,
+		Reverses = false,
+		DelayTime = 0,
+	},
+	Properties = {
+		Position = UDim2.fromScale(0.5, 0.5),
+	},
+})
+```
+
+For client-to-server events, listen on the server and send on the client:
+
+```lua
+-- Server
+Net.SomeClientEvent.On(function(player: Player, value: number)
+	assert(typeof(player) == "Instance")
+	print(player.Name, value)
+end)
+
+-- Client
+Net.SomeClientEvent.Fire(value)
+```
+
+Replace `SomeClientEvent` with an event declared `From: Client` in a schema.
+Schema names and generated fields are exact; use the declarations and generated
+types instead of guessing event names or data shapes.
+
 ## Networking rules
 
 BlinkBlox is the networking compiler for this repository.
