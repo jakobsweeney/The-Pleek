@@ -7,23 +7,33 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Configs = ReplicatedStorage.Configs
-local SoundData = Configs.Sound
-
 local Util = ReplicatedStorage.Util
+local Configs = ReplicatedStorage.Configs
 
-local soundChannels = require(SoundData.SoundChannels)
-local soundManifest = require(SoundData.SoundManifest)
-local soundPresets = require(SoundData.SoundPresets)
-local Timescale = require(Util.Runtime).Stepper
-local RawLib = require(Util.Runtime).RawLib
-local SharedState = require(Configs.FFlags.Environment)
-local mathf = require(Util.Math).Mathf
+local Runtime = require(Util.Runtime)
+local Mathf = require(Util.Math).Mathf
 local Log = require(Util.Debug).Log
 
-local instance_newindex = RawLib.instance_newindex
+local SoundChannels = require(Configs.Sound.SoundChannels)
+local SoundManifest = require(Configs.Sound.SoundManifest)
+local SoundPresets = require(Configs.Sound.SoundPresets)
+local Environment = require(Configs.FFlags.Environment)
 
-local logger = Log:ForContext("SOUNDS")
+local Stepper = Runtime.Stepper
+local setProperty = Runtime.RawLib.instance_newindex
+
+local logger = Log:ForContext("Sounds")
+
+local DEFAULT_ROLLOFF_MIN = 10
+local DEFAULT_ROLLOFF_MAX = 10000
+local REGION_END_TRIM = 0.01
+
+local NON_PLAYER_KEYS: { [string]: boolean } = {
+	preset = true,
+	FadeIn = true,
+	RollOffMinDistance = true,
+	RollOffMaxDistance = true,
+}
 
 export type SoundNode = {
 	_sound: number?,
@@ -38,9 +48,9 @@ export type SoundNode = {
 	[string]: any,
 }
 
-type Channel = {
+type ChannelData = {
 	Volume: number,
-	Channels: { [string]: Channel },
+	Channels: { [string]: ChannelData },
 }
 
 type Fade = {
@@ -50,13 +60,21 @@ type Fade = {
 	Kind: "in" | "out",
 }
 
-local function wire(source: Instance, target: Instance)
-	local w = Instance.new("Wire")
-	instance_newindex(w, "SourceInstance", source)
-	instance_newindex(w, "TargetInstance", target)
-	instance_newindex(w, "Parent", source)
-	return w
+local function create(className: string, properties: { [string]: any }, parent: Instance?): any
+	local instance = Instance.new(className)
+	for key, value in properties do
+		setProperty(instance, key, value)
+	end
+	setProperty(instance, "Parent", parent)
+	return instance
 end
+
+local function wire(source: Instance, target: Instance)
+	create("Wire", { SourceInstance = source, TargetInstance = target }, source)
+end
+
+local SoundChannel = {}
+SoundChannel.__index = SoundChannel
 
 type SoundChannelFields = {
 	Name: string,
@@ -65,39 +83,35 @@ type SoundChannelFields = {
 	_baseVolume: number,
 	_mix: number,
 }
-
-local SoundChannel = {}
-SoundChannel.__index = SoundChannel
 export type SoundChannel = typeof(setmetatable({} :: SoundChannelFields, SoundChannel))
 
 local channels: { [string]: SoundChannel } = {}
 
-function SoundChannel:SetVolume(volume: number)
+function SoundChannel._apply(self: SoundChannel)
+	setProperty(self.Fader, "Volume", self._baseVolume * self._mix)
+end
+
+function SoundChannel.SetVolume(self: SoundChannel, volume: number)
 	self._baseVolume = volume
-	instance_newindex(self.Fader, "Volume", volume * self._mix)
+	self:_apply()
 end
 
-function SoundChannel:SetMix(mix: number)
+function SoundChannel.SetMix(self: SoundChannel, mix: number)
 	self._mix = mix
-	instance_newindex(self.Fader, "Volume", self._baseVolume :: number * mix)
+	self:_apply()
 end
 
-local function buildChannel(name: string, data: Channel, parentFader: Instance): SoundChannel
-	logger:Debug(`Building audio channel: {name}`)
+local function buildChannel(name: string, data: ChannelData, output: Instance)
+	logger:Debug("Building audio channel {Channel}", name)
 
-	local fader = Instance.new("AudioFader")
-	instance_newindex(fader, "Name", name)
-	instance_newindex(fader, "Volume", data.Volume)
-	instance_newindex(fader, "Parent", SoundService)
-	wire(fader, parentFader)
+	local fader: AudioFader = create("AudioFader", { Name = name, Volume = data.Volume }, SoundService)
+	wire(fader, output)
 
-	local listener = Instance.new("AudioListener")
-	instance_newindex(listener, "Name", name)
-	instance_newindex(listener, "AudioInteractionGroup", name)
-	instance_newindex(listener, "Parent", Workspace.CurrentCamera)
+	local listener: AudioListener =
+		create("AudioListener", { Name = name, AudioInteractionGroup = name }, Workspace.CurrentCamera)
 	wire(listener, fader)
 
-	local self = setmetatable({
+	channels[name] = setmetatable({
 		Name = name,
 		Fader = fader,
 		Listener = listener,
@@ -105,48 +119,134 @@ local function buildChannel(name: string, data: Channel, parentFader: Instance):
 		_mix = 1,
 	}, SoundChannel)
 
-	channels[name] = self
-
 	for childName, childData in data.Channels do
 		buildChannel(childName, childData, fader)
 	end
-
-	return self
 end
+
+local function getChannel(name: string): SoundChannel
+	local channel = channels[name]
+	assert(channel, `unknown sound channel "{name}"`)
+	return channel
+end
+
+local candidateCache: { [string]: { SoundNode } } = {}
+local propsCache: { [SoundNode]: { [string]: any } } = {}
+local lastRegion: { [SoundNode]: number } = {}
+
+-- A path names either one sound or a group of sounds
+local function getCandidates(key: string, path: { string }): { SoundNode }
+	local cached = candidateCache[key]
+	if cached then
+		return cached
+	end
+
+	local node: any = SoundManifest
+	for _, segment in path do
+		node = node[segment]
+		assert(node ~= nil, `invalid sound path "{key}" (missing "{segment}")`)
+	end
+
+	local candidates: { SoundNode } = {}
+	if node._sound ~= nil then
+		table.insert(candidates, node)
+	else
+		for _, child in node do
+			table.insert(candidates, child)
+		end
+	end
+	assert(#candidates > 0, `sound group "{key}" has no children`)
+
+	candidateCache[key] = candidates
+	return candidates
+end
+
+local function getProps(node: SoundNode): { [string]: any }
+	local cached = propsCache[node]
+	if cached then
+		return cached
+	end
+
+	local props: { [string]: any } = {}
+	if node.preset then
+		local preset = (SoundPresets :: any)[node.preset]
+		if preset then
+			for key, value in preset do
+				props[key] = value
+			end
+		else
+			logger:Warn("Unknown sound preset {Preset}", node.preset)
+		end
+	end
+
+	for key, value in node :: { [any]: any } do
+		if type(key) == "string" and string.sub(key, 1, 1) ~= "_" then
+			props[key] = value
+		end
+	end
+
+	propsCache[node] = props
+	return props
+end
+
+local function pickRegion(node: SoundNode, regions: { number }): NumberRange
+	local count = #regions
+	local last = lastRegion[node]
+	local pick: number
+
+	if last and count > 1 then
+		pick = math.random(1, count - 1)
+		if pick >= last then
+			pick += 1
+		end
+	else
+		pick = math.random(1, count)
+	end
+	lastRegion[node] = pick
+
+	local start = if pick == 1 then 0 else regions[pick - 1]
+	return NumberRange.new(start, regions[pick] - REGION_END_TRIM)
+end
+
+local SoundHandle = {}
+SoundHandle.__index = SoundHandle
 
 type SoundHandleFields = {
 	Player: AudioPlayer,
 	BaseSpeed: number,
 	Destroyed: boolean,
+	_fade: Fade?,
 	_ancestryConn: RBXScriptConnection?,
 	_delayThread: thread?,
 }
-
-local SoundHandle = {}
-SoundHandle.__index = SoundHandle
 export type SoundHandle = typeof(setmetatable({} :: SoundHandleFields, SoundHandle))
 
-local activePlayers: { [AudioPlayer]: SoundHandle } = {}
-local activeFades: { [AudioPlayer]: Fade } = {}
+local activeHandles: { [SoundHandle]: true } = {}
+local fadingHandles: { [SoundHandle]: true } = {}
 
 function SoundHandle.Play(self: SoundHandle)
-	if self.Destroyed then
-		return
+	if not self.Destroyed then
+		self.Player:Play()
 	end
-	self.Player:Play()
+end
+
+function SoundHandle._startFade(self: SoundHandle, kind: "in" | "out", volume: number, duration: number)
+	local now = Stepper.GetTime()
+	self._fade = { Volume = volume, Start = now, Finish = now + duration, Kind = kind }
+	fadingHandles[self] = true
 end
 
 function SoundHandle.FadeOut(self: SoundHandle, duration: number?)
-	if self.Destroyed then
-		return
+	if not self.Destroyed then
+		self:_startFade("out", self.Player.Volume, duration or 1)
 	end
-	local now = Timescale.GetTime()
-	activeFades[self.Player] = {
-		Volume = self.Player.Volume,
-		Start = now,
-		Finish = now + (duration or 1),
-		Kind = "out",
-	}
+end
+
+function SoundHandle._cancelDelay(self: SoundHandle)
+	if self._delayThread then
+		task.cancel(self._delayThread)
+		self._delayThread = nil
+	end
 end
 
 function SoundHandle._finalize(self: SoundHandle)
@@ -155,13 +255,9 @@ function SoundHandle._finalize(self: SoundHandle)
 	end
 	self.Destroyed = true
 
-	activePlayers[self.Player] = nil
-	activeFades[self.Player] = nil
-
-	if self._delayThread then
-		task.cancel(self._delayThread)
-		self._delayThread = nil
-	end
+	activeHandles[self] = nil
+	fadingHandles[self] = nil
+	self:_cancelDelay()
 
 	if self._ancestryConn then
 		self._ancestryConn:Disconnect()
@@ -182,231 +278,95 @@ function SoundHandle.Destroy(self: SoundHandle, fadeTime: number?)
 		return
 	end
 
-	self._delayThread = task.delay(fadeTime / Timescale.GetSpeed(), function()
+	self:_cancelDelay()
+	self:FadeOut(fadeTime)
+end
+
+function SoundHandle.DestroyAfter(self: SoundHandle, delayTime: number?)
+	if self.Destroyed then
+		return
+	end
+
+	if delayTime == nil then
+		self:_finalize()
+		return
+	end
+
+	self:_cancelDelay()
+	self._delayThread = task.delay(delayTime / Stepper.GetSpeed(), function()
 		self._delayThread = nil
 		self:_finalize()
 	end)
 end
 
--- Single global timescale hook instead of one subscription per sound.
-SharedState.sv_timescale:onChanged(function(speed: number)
-	for player, handle in activePlayers do
-		instance_newindex(player, "PlaybackSpeed", handle.BaseSpeed * speed)
-	end
-end)
-
--- Single mixer loop: only touches players that are actually fading.
-Timescale.Renderstep("SoundMixing", function()
-	local now = Timescale.GetTime()
-
-	for player, fade in activeFades do
-		if fade.Finish <= now then
-			activeFades[player] = nil
-			if fade.Kind == "out" then
-				local handle = activePlayers[player]
-				if handle then
-					handle:_finalize()
-				else
-					player:Destroy()
-				end
-			else
-				instance_newindex(player, "Volume", fade.Volume)
-			end
-		else
-			local t = mathf.Map(now, fade.Start, fade.Finish, 0, 1)
-			instance_newindex(player, "Volume", if fade.Kind == "out" then fade.Volume * (1 - t) else fade.Volume * t)
-		end
-	end
-end)
-
-local pathCache: { [string]: any } = {}
-local groupValuesCache: { [any]: { SoundNode } } = {}
-local propsCache: { [SoundNode]: { [string]: any } } = {}
-local regionState: { [SoundNode]: number } = {}
-
-local function walkPath(path: { string }): (any, string)
-	local key = table.concat(path, "/")
-	local cached = pathCache[key]
-	if cached ~= nil then
-		return cached, key
-	end
-
-	local node: any = soundManifest
-	for _, segment in path do
-		node = node[segment]
-		assert(node ~= nil, `invalid sound path "{key}" (missing "{segment}")`)
-	end
-
-	pathCache[key] = node
-	return node, key
-end
-
-local function resolveNode(path: { string }): SoundNode
-	local node = walkPath(path)
-
-	if (node :: SoundNode)._sound ~= nil then
-		return node :: SoundNode
-	end
-
-	local values = groupValuesCache[node]
-	if not values then
-		local collected: { SoundNode } = {}
-		for _, v: SoundNode in node :: { [any]: SoundNode } do
-			table.insert(collected, v)
-		end
-		values = collected
-		groupValuesCache[node] = collected
-	end
-
-	assert(#values > 0, `sound group "{table.concat(path, "/")}" has no children`)
-	return values[math.random(1, #values)]
-end
-
-local function getResolvedProps(node: SoundNode): { [string]: any }
-	local cached = propsCache[node]
-	if cached then
-		return cached
-	end
-
-	local props: { [string]: any } = {}
-
-	if node.preset then
-		local preset = (soundPresets :: any)[node.preset]
-		if preset then
-			for k, v in preset do
-				props[k] = v
-			end
-		end
-	end
-
-	for k, v in node :: { [string]: any } do
-		if type(k) == "string" and k:sub(1, 1) ~= "_" then
-			props[k] = v
-		end
-	end
-
-	propsCache[node] = props
-	return props
-end
-
-local function pickRegionIndex(node: SoundNode, count: number): number
-	if count <= 1 then
-		regionState[node] = 1
-		return 1
-	end
-
-	local last = regionState[node]
-	local pick: number
-	repeat
-		pick = math.random(1, count)
-	until pick ~= last
-
-	regionState[node] = pick
-	return pick
-end
-
-local function applyRegion(player: AudioPlayer, node: SoundNode, regions: { number })
-	local pick = pickRegionIndex(node, #regions)
-	local start = if pick == 1 then 0 else regions[pick - 1]
-	instance_newindex(player, "PlaybackRegion", NumberRange.new(start, regions[pick] - 0.01))
-end
-
 local SoundManager = {}
 
 function SoundManager.SetChannelMix(channelName: string, mix: number)
-	local channel = channels[channelName]
-	assert(channel, `unknown sound channel "{channelName}"`)
-	channel:SetMix(mix)
+	getChannel(channelName):SetMix(mix)
 end
 
-local function flushCaches()
-	table.clear(pathCache)
-	table.clear(groupValuesCache)
-	table.clear(propsCache)
-	table.clear(regionState)
+local function getEmitter(parent: BasePart, channelName: string): AudioEmitter
+	local name = `Emitter_{channelName}`
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing :: AudioEmitter
+	end
+	return create("AudioEmitter", { Name = name, AudioInteractionGroup = channelName }, parent)
 end
 
 function SoundManager.Play(channelName: string, parent: BasePart?, autoPlay: boolean, ...: string): SoundHandle
 	local path = { ... }
-	logger:Verbose(`Playing sound: {table.concat(path, "/")} on channel: {channelName}`)
+	local key = table.concat(path, "/")
+	logger:Verbose("Playing {Sound} on {Channel}", key, channelName)
 
-	local channel = channels[channelName]
-	assert(channel, `unknown sound channel "{channelName}"`)
+	local channel = getChannel(channelName)
+	local candidates = getCandidates(key, path)
+	local node = candidates[math.random(1, #candidates)]
+	local props = getProps(node)
 
-	local node = resolveNode(path)
+	local player: AudioPlayer = create("AudioPlayer", {
+		Name = `A_{key}`,
+		Asset = `rbxassetid://{node._sound}`,
+	}, parent or SoundService)
 
-	local emitter: AudioEmitter? = nil
-	if parent then
-		local existing = parent:FindFirstChild(`Emitter_{channelName}`)
-		if existing then
-			emitter = existing :: AudioEmitter
-		else
-			local e = Instance.new("AudioEmitter")
-			instance_newindex(e, "Name", `Emitter_{channelName}`)
-			instance_newindex(e, "AudioInteractionGroup", channelName)
-			instance_newindex(e, "Parent", parent)
-			emitter = e
-		end
-	end
-
-	local assetId = `rbxassetid://{node._sound}`
-
-	local player = Instance.new("AudioPlayer")
-	instance_newindex(player, "Asset", assetId)
-	instance_newindex(player, "Name", `A_{table.concat(path, "/")}`)
-	instance_newindex(player, "Parent", parent or SoundService)
-
-	local props = getResolvedProps(node)
-	local applied, err = pcall(function()
-		for key, value in props do
-			if key == "preset" then
-				continue
-			elseif key == "RollOffMinDistance" or key == "RollOffMaxDistance" then
-				if not emitter then
-					continue
-				end
-
-				emitter:SetDistanceAttenuation({
-					[props.RollOffMinDistance or 10] = 1,
-					[props.RollOffMaxDistance or 10000] = 0,
-				})
-			else
-				instance_newindex(player, key, value)
+	for property, value in props do
+		if not NON_PLAYER_KEYS[property] then
+			local ok, err = pcall(setProperty, player, property, value)
+			if not ok then
+				logger:Warn("Could not set {Property} on {Sound}: {Error}", property, key, err)
 			end
 		end
-	end)
-	if not applied then
-		logger:Warn(`Properties failed to apply for {player.Name}: {err}`)
 	end
 
-	local baseSpeed = player.PlaybackSpeed
-	player.PlaybackSpeed = baseSpeed * Timescale.GetSpeed()
+	if node._regions then
+		setProperty(player, "PlaybackRegion", pickRegion(node, node._regions))
+	elseif node._region then
+		local region = NumberRange.new(node._region[1], node._region[2] - REGION_END_TRIM)
+		setProperty(player, "PlaybackRegion", region)
+	end
 
-	if parent and emitter then
+	if parent then
+		local emitter = getEmitter(parent, channelName)
 		emitter:SetDistanceAttenuation({
-			[props.RollOffMinDistance or 10] = 1,
-			[props.RollOffMaxDistance or 10000] = 0,
+			[props.RollOffMinDistance or DEFAULT_ROLLOFF_MIN] = 1,
+			[props.RollOffMaxDistance or DEFAULT_ROLLOFF_MAX] = 0,
 		})
 		wire(player, emitter)
 	else
 		wire(player, channel.Fader)
 	end
 
-	if node._regions then
-		applyRegion(player, node, node._regions)
-	elseif node._region then
-		instance_newindex(player, "PlaybackRegion", NumberRange.new(node._region[1], node._region[2] - 0.01))
-	end
-
-	local handle = setmetatable({
+	local handle: SoundHandle = setmetatable({
 		Player = player,
-		BaseSpeed = baseSpeed,
+		BaseSpeed = player.PlaybackSpeed,
 		Destroyed = false,
-		_ancestryConn = nil,
-		_delayThread = nil,
-	}, SoundHandle) :: SoundHandle
+		_fade = nil :: Fade?,
+		_ancestryConn = nil :: RBXScriptConnection?,
+		_delayThread = nil :: thread?,
+	}, SoundHandle)
 
-	activePlayers[player] = handle
+	activeHandles[handle] = true
+	setProperty(player, "PlaybackSpeed", handle.BaseSpeed * Stepper.GetSpeed())
 
 	handle._ancestryConn = player.AncestryChanged:Connect(function(_, newParent)
 		if newParent == nil then
@@ -414,14 +374,10 @@ function SoundManager.Play(channelName: string, parent: BasePart?, autoPlay: boo
 		end
 	end)
 
-	if node.FadeIn then
-		local now = Timescale.GetTime()
-		activeFades[player] = {
-			Volume = player.Volume,
-			Start = now,
-			Finish = now + node.FadeIn,
-			Kind = "in",
-		}
+	if props.FadeIn then
+		local volume = player.Volume
+		setProperty(player, "Volume", 0)
+		handle:_startFade("in", volume, props.FadeIn)
 	end
 
 	if autoPlay then
@@ -431,17 +387,38 @@ function SoundManager.Play(channelName: string, parent: BasePart?, autoPlay: boo
 	return handle
 end
 
-local audioOutput = Instance.new("AudioDeviceOutput")
-audioOutput.Parent = SoundService
+local audioOutput = create("AudioDeviceOutput", {}, SoundService)
 
-for name, channelData in soundChannels :: { [string]: Channel } do
-	buildChannel(name, channelData, audioOutput)
+for name, data in SoundChannels :: { [string]: ChannelData } do
+	buildChannel(name, data, audioOutput)
 end
 
-task.spawn(function()
-	while true do
-		task.wait(300)
-		flushCaches()
+Environment.sv_timescale:onChanged(function(speed: number)
+	for handle in activeHandles do
+		setProperty(handle.Player, "PlaybackSpeed", handle.BaseSpeed * speed)
+	end
+end)
+
+Stepper.Renderstep("SoundMixing", function()
+	local now = Stepper.GetTime()
+
+	for handle in fadingHandles do
+		local fade = handle._fade :: Fade
+		local finished = now >= fade.Finish
+
+		if finished and fade.Kind == "out" then
+			handle:_finalize()
+			continue
+		end
+
+		local alpha = if finished then 1 else Mathf.Map(now, fade.Start, fade.Finish, 0, 1)
+		local gain = if fade.Kind == "in" then alpha else 1 - alpha
+		setProperty(handle.Player, "Volume", fade.Volume * gain)
+
+		if finished then
+			handle._fade = nil
+			fadingHandles[handle] = nil
+		end
 	end
 end)
 

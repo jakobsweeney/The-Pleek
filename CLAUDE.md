@@ -548,8 +548,9 @@ end
 ## Sound API examples
 
 The sound manager lives in `src/client/Sounds/init.luau` and is available
-through `ReplicatedStorage.Scene.Sounds`. The replication module listens for
-BlinkBlox `PlaySound` events and does not need to be called directly.
+through `ReplicatedStorage.Scene.Sounds`. The replication module in
+`src/client/Sounds/Replication.luau` listens for BlinkBlox `PlaySound` events
+and does not need to be called directly.
 
 ```lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -563,41 +564,110 @@ local click = SoundManager.Play(
 	"Click"
 )
 click:FadeOut(0.25)
-click:Destroy(0.5)
+click:DestroyAfter(1)
 ```
 
-`Play(channelName, parent, autoPlay, ...pathSegments)` resolves a sound by
-descending through `src/config/Sound/SoundManifest.luau`. It applies a matching
-preset from `SoundPresets.luau`, and supports diegetic `BasePart` parents.
+### Channels and audio graph
 
-```lua
-local worldSfx = SoundManager.Play(
-	"SFX",
-	part,
-	true,
-	"ludo",
-	"PawnMove"
-)
+On load, the manager builds one `AudioFader` and `AudioListener` per channel in
+`src/config/Sound/SoundChannels.luau`, parented under `SoundService` and
+`Workspace.CurrentCamera`, and wired through an `AudioDeviceOutput` tree. Every
+channel name in that hierarchy is addressable directly (`NonDiegetic`, `Music`,
+`UI`, `Diegetic`, `World`, `Ambience`, `SFX`).
 
-worldSfx:Destroy()
-```
-
-Available public handle methods:
-
-- `Play()` starts the `AudioPlayer`.
-- `FadeOut(duration?)` fades the active player out.
-- `Destroy(fadeTime?)` stops and destroys immediately, or fades then destroys.
-
-Channel mixing is public:
+Channel mixing is public and multiplies the channel's configured base volume:
 
 ```lua
 SoundManager.SetChannelMix("Music", 0.35)
 ```
 
-Channel names must follow the nested channel hierarchy in
-`src/config/Sound/SoundChannels.luau`.
+`SetChannelMix` asserts on unknown channel names. Each `SoundChannel` also has
+`SetVolume(volume)` and `SetMix(mix)` methods, though channel objects are not
+exposed through `SoundManager`.
 
-Sound replication shape:
+### `SoundManager.Play`
+
+```lua
+function SoundManager.Play(
+	channelName: string,
+	parent: BasePart?,
+	autoPlay: boolean,
+	...: string
+): SoundHandle
+```
+
+The path segments descend through `src/config/Sound/SoundManifest.luau`. A path
+may point to a single sound leaf (`_sound` present) or to a group, in which case
+one direct child is picked at random per call. Invalid paths and empty groups
+assert. Resolved candidates and merged properties are cached for module
+lifetime; there is no periodic cache flush.
+
+Properties come from the node's `preset` in `SoundPresets.luau` first, then the
+node's own non-underscore fields override the preset. Unknown presets warn.
+Other fields are applied to the `AudioPlayer` (failed property sets warn),
+except these managed keys:
+
+- `preset` -- selects a preset.
+- `FadeIn` -- volume fade-in duration in `Stepper` seconds; the player starts
+  at volume 0 and fades up. Only `FadeIn` is handled automatically; use
+  `handle:FadeOut(...)` for outgoing fades. Do not set `FadeOut` on sound
+  nodes/presets, since it is not in `NON_PLAYER_KEYS` and would be attempted as
+  an `AudioPlayer` property (logging a warning).
+- `RollOffMinDistance` / `RollOffMaxDistance` -- used for spatial emitter
+  distance attenuation when `parent` is a `BasePart`; defaults are `10` and
+  `10000`.
+- `_sound` -- Roblox asset ID, converted to `rbxassetid://<id>`.
+- `_region = { start, end }` -- fixed playback region, end trimmed by `0.01`.
+- `_regions = { boundary1, boundary2, ... }` -- random region between adjacent
+  boundaries, trimmed at the end and avoiding the same region twice in a row.
+
+Supplying a `parent` makes the sound spatial: the player is parented under the
+part, wired to a reused `AudioEmitter` named `Emitter_<channel>` with
+`AudioInteractionGroup = channelName`, and positioned with the rolloff props.
+Without a parent, the player is parented under `SoundService` and wired to the
+channel fader.
+
+```lua
+local click = SoundManager.Play("UI", nil, true, "ui", "Click")
+
+local worldSfx = SoundManager.Play("SFX", part, true, "ludo", "PawnMove")
+worldSfx:DestroyAfter(2)
+
+-- Group path: picks one child from ludo/death
+local death = SoundManager.Play("SFX", part, true, "ludo", "death")
+```
+
+`autoPlay = false` creates the handle without calling `AudioPlayer:Play()`.
+
+### Sound handles
+
+`SoundHandle` fields include `Player`, `BaseSpeed`, and `Destroyed`. Playback
+speed follows `Configs.FFlags.Environment.sv_timescale`; active handles are
+updated when timescale changes, and new handles start at the current speed.
+Fades run on `Stepper.GetTime()` through a single `SoundMixing` renderstep.
+
+Public methods:
+
+- `Play()` -- starts the `AudioPlayer` if the handle is not destroyed.
+- `FadeOut(duration?)` -- fades from current volume to 0 over `duration`
+  seconds (default `1`). Does not destroy the handle.
+- `Destroy(fadeTime?)` -- cancels any pending delayed destroy; without
+  `fadeTime` stops and destroys immediately. With `fadeTime`, starts a fade out
+  and finalizes when it finishes.
+- `DestroyAfter(delayTime?)` -- cancels any previous delayed destroy; without
+  `delayTime` destroys immediately. With `delayTime`, finalizes after
+  `delayTime / Stepper.GetSpeed()` seconds without fading.
+
+All methods are no-ops once `Destroyed` is true. Finalizing disconnects ancestry
+tracking, stops and destroys the `AudioPlayer`, and cleans up fade/timer state.
+If the player is removed from the DataModel, the handle finalizes automatically.
+
+### Sound replication
+
+`src/router/Sound.blink` defines `PlaySound` with `Channel`, `Asset` (slash
+path), optional `Parent`, and optional `DestroyDelay`. The client replication
+module calls `SoundManager.Play(...)` and schedules cleanup with
+`handle:DestroyAfter(data.DestroyDelay)`:
 
 ```lua
 Net.Sound.PlaySound.On(function(data)
@@ -607,7 +677,7 @@ Net.Sound.PlaySound.On(function(data)
 		true,
 		table.unpack(string.split(data.Asset, "/"))
 	)
-	handle:Destroy(data.DestroyDelay)
+	handle:DestroyAfter(data.DestroyDelay)
 end)
 ```
 
