@@ -34,21 +34,21 @@ This is an instruction reference, not a bag of tricks to apply blindly.
 
 ## Contents
 
-| # | Section |
-|:--:|---|
-| 0 | [Measuring first and local rules](#0-measuring-first-and-local-rules) |
-| 1 | [Bindings, syntax, and direct codegen](#1-bindings-syntax-and-direct-codegen) |
-| 2 | [Type-level optimization](#2-type-level-optimization) |
-| 3 | [Directives and native compilation](#3-directives-and-native-compilation) |
-| 4 | [Instance access, methods, and RawLib](#4-instance-access-methods-and-rawlib) |
-| 5 | [Tables from the inside](#5-tables-from-the-inside) |
-| 6 | [bit32, buffers, and network optimization](#6-bit32-buffers-and-network-optimization) |
-| 7 | [Closures, coroutines, errors, and task](#7-closures-coroutines-errors-and-task) |
-| 8 | [Engine semantics, clocks, lifecycle, and data](#8-engine-semantics-clocks-lifecycle-and-data) |
-| 9 | [Memory, profiling, limits, and benchmarks](#9-memory-profiling-limits-and-benchmarks) |
-| 10 | [Project-specific rules for The-Pleek](#10-project-specific-rules-for-the-pleek) |
-| 11 | [Verification checklist and anti-patterns](#11-verification-checklist-and-anti-patterns) |
-| 12 | [Quick reference and sources](#12-quick-reference-and-sources) |
+|  #  | Section                                                                                        |
+| :-: | ---------------------------------------------------------------------------------------------- |
+|  0  | [Measuring first and local rules](#0-measuring-first-and-local-rules)                          |
+|  1  | [Bindings, syntax, and direct codegen](#1-bindings-syntax-and-direct-codegen)                  |
+|  2  | [Type-level optimization](#2-type-level-optimization)                                          |
+|  3  | [Directives and native compilation](#3-directives-and-native-compilation)                      |
+|  4  | [Instance access, methods, and RawLib](#4-instance-access-methods-and-rawlib)                  |
+|  5  | [Tables from the inside](#5-tables-from-the-inside)                                            |
+|  6  | [bit32, buffers, and network optimization](#6-bit32-buffers-and-network-optimization)          |
+|  7  | [Closures, coroutines, errors, and task](#7-closures-coroutines-errors-and-task)               |
+|  8  | [Engine semantics, clocks, lifecycle, and data](#8-engine-semantics-clocks-lifecycle-and-data) |
+|  9  | [Memory, profiling, limits, and benchmarks](#9-memory-profiling-limits-and-benchmarks)         |
+| 10  | [Project-specific rules for The-Pleek](#10-project-specific-rules-for-the-pleek)               |
+| 11  | [Verification checklist and anti-patterns](#11-verification-checklist-and-anti-patterns)       |
+| 12  | [Quick reference and sources](#12-quick-reference-and-sources)                                 |
 
 ---
 
@@ -77,6 +77,7 @@ This is an instruction reference, not a bag of tricks to apply blindly.
 
 - Cache repeated table lookups inside hot loops when the table cannot change
   during the loop:
+
   ```lua
   -- Repeated nested lookup in a loop
   for _, entity in entities do
@@ -89,6 +90,7 @@ This is an instruction reference, not a bag of tricks to apply blindly.
   	update(entity, state.health, state.maxHealth)
   end
   ```
+
 - **Do not hoist global math/string library functions into locals for speed.**
   `math.sqrt`, `table.insert`, and similar globals are resolved through imports
   and fastcalls in Luau. A local alias of `math.sqrt` does not beat `math.sqrt`.
@@ -192,7 +194,7 @@ config.speed = 100 -- OK: contents are not protected
 - At untrusted or deserialized boundaries use `math.isfinite(value)`; an
   infinite value breaks position math just as badly as a NaN. Use
   `math.isinf(value)` when you specifically need infinity rather than `value ==
-  math.huge or value == -math.huge` in a hot path.
+math.huge or value == -math.huge` in a hot path.
 - **Do not localize `math.*` globals for speed.** `local sqrt = math.sqrt` is
   not a win in Luau; imports and fastcalls already specialize builtins.
 - `bit32` operations are fast for flags and masks; see section 6.
@@ -238,10 +240,13 @@ config.speed = 100 -- OK: contents are not protected
 ### 1.5 Varargs, multiple returns, and recursion
 
 - **Never iterate varargs directly:**
+
   ```lua
   -- WRONG: for _, v in ... do takes the first 3 varargs as iterator/state/control
   ```
+
   Use one of:
+
   ```lua
   local args = table.pack(...)
   for i = 1, args.n do
@@ -252,13 +257,16 @@ config.speed = 100 -- OK: contents are not protected
   	process((select(i, ...)))
   end
   ```
+
   `select("#", ...)` counts trailing nils; `#{...}` and `ipairs` do not.
+
 - `select(-1, ...)` gets the last argument; `select(-2, ...)` gets the last two.
   `select` does not allocate a table.
 - To preserve trailing nils through `table.pack`, unpack with the stored count:
   `table.unpack(packed, 1, packed.n)`.
 - Multiple returns are truncated unless the call is the final expression in a
   list or assignment. Parentheses always truncate:
+
   ```lua
   local function two() return 1, 2 end
 
@@ -266,9 +274,12 @@ config.speed = 100 -- OK: contents are not protected
   local t = { two(), 3 } -- {1, 3}
   local t2 = { 3, two() } -- {3, 1, 2}
   ```
+
   Be careful with `table.insert(t, returnsManyValues())`.
+
 - **Luau has no tail-call optimization.** Deep recursion overflows the stack.
   Use a loop or an explicit stack:
+
   ```lua
   local function walk(root: Instance, visit: (Instance) -> ())
   	local stack = { root }
@@ -361,6 +372,7 @@ The project uses the new type solver and `--!strict` where practical (see
 ### 2.2 Singletons, tagged unions, `never`, and `keyof`
 
 - Singleton string/number literals catch typos and make tagged unions narrow:
+
   ```lua
   type Packet =
   	{ kind: "move", x: number, y: number }
@@ -383,9 +395,12 @@ The project uses the new type solver and `--!strict` where practical (see
   	end
   end
   ```
+
   Adding a variant later without updating `handle` produces a type error. Make
   CI fail on type errors, because the script still runs otherwise.
+
 - **Enum tables should use `keyof<typeof(Table)>`:**
+
   ```lua
   local GameState = table.freeze({
   	Lobby = "Lobby",
@@ -397,9 +412,11 @@ The project uses the new type solver and `--!strict` where practical (see
   export type GameStateValue = keyof<typeof(GameState)>
   -- "Lobby" | "Loading" | "Playing" | "Ended"
   ```
+
   `typeof(GameState.Lobby)` widens to `string`; it does not give the literal
   union. Use a union of string singletons directly when no runtime table is
   needed.
+
 - Result-style unions need a discriminant tag. `{ ok: T } | { err: E }` does not
   narrow because `.ok` cannot be read on the `err` variant. Use
   `{ success: true, value: T } | { success: false, error: E }`.
@@ -702,16 +719,16 @@ How it works:
 Call raw functions with dot syntax and pass the receiver as the first argument.
 The operations live in `Runtime.RawLib`:
 
-| Group | Raw keys |
-| --- | --- |
-| Instance | `instance_index`, `instance_newindex` |
-| CFrame | `cframe_index`, `cframe_add`, `cframe_sub`, `cframe_mul` |
-| Vector2 | `vector2_index`, `vector2_add`, `vector2_sub`, `vector2_mul`, `vector2_div` |
-| Vector3 | `vector3_index`, `vector3_add`, `vector3_sub`, `vector3_mul`, `vector3_div` |
-| UDim | `udim_index`, `udim_add`, `udim_sub` |
-| UDim2 | `udim2_index`, `udim2_add`, `udim2_sub` |
-| RaycastParams | `raycastparams_index`, `raycastparams_newindex` |
-| Value indexers | `rect_index`, `color3_index`, `brickcolor_index` |
+| Group          | Raw keys                                                                    |
+| -------------- | --------------------------------------------------------------------------- |
+| Instance       | `instance_index`, `instance_newindex`                                       |
+| CFrame         | `cframe_index`, `cframe_add`, `cframe_sub`, `cframe_mul`                    |
+| Vector2        | `vector2_index`, `vector2_add`, `vector2_sub`, `vector2_mul`, `vector2_div` |
+| Vector3        | `vector3_index`, `vector3_add`, `vector3_sub`, `vector3_mul`, `vector3_div` |
+| UDim           | `udim_index`, `udim_add`, `udim_sub`                                        |
+| UDim2          | `udim2_index`, `udim2_add`, `udim2_sub`                                     |
+| RaycastParams  | `raycastparams_index`, `raycastparams_newindex`                             |
+| Value indexers | `rect_index`, `color3_index`, `brickcolor_index`                            |
 
 There are no raw `vector` operators because `vector` is a VM primitive with its
 own library (section 4.7).
@@ -845,8 +862,8 @@ Adding a raw operation:
   - `BindToRenderStep` with `Enum.RenderPriority` when ordering relative to
     camera/input matters (`First=0`, `Input=100`, `Camera=200`,
     `Character=300`, `Last=2000`).
-  Prefer existing `Stepper.Renderstep` / `Stepper.Heartbeat` in project code so
-  timescale, profiling flags, and yield checks remain consistent.
+    Prefer existing `Stepper.Renderstep` / `Stepper.Heartbeat` in project code so
+    timescale, profiling flags, and yield checks remain consistent.
 - **Batch work in one system loop.** Do not create one `task.spawn` or one
   `RunService` connection per entity. Update all entities in one stepper.
 - **Pool temporary objects.** Reuse projectiles, particles, hitboxes, effect
@@ -868,6 +885,7 @@ Adding a raw operation:
 - The Luau `vector` library is a VM primitive: no allocation and no GC work.
   Use it for hot math (raymarching, physics-like loops, procedural work) and
   convert/cast at the Roblox API boundary:
+
   ```lua
   local v = vector.create(1, 2, 3)
 
@@ -880,14 +898,18 @@ Adding a raw operation:
   vector.abs(v)
   vector.max(a, b)
   ```
+
   Available constants: `vector.zero`, `vector.one`. Components are lowercase
   (`v.x`, `v.y`, `v.z`) and immutable. `typeof(vector.create(1, 2, 3))` is
   `"Vector3"` at runtime, but the strict type checker may not treat `vector` and
   `Vector3` as interchangeable:
+
   ```lua
   part.Position = vector.create(x, y, z) :: any
   ```
+
   Use `vector` inside pure math and `Vector3` when calling Roblox APIs.
+
 - Cache `CFrame`/`Vector3` constants used every frame; do not recompute or
   reconstruct them per entity when a shared value works.
 - `Random.new(seed)` is a userdata object; create one per system, not per call.
@@ -914,6 +936,7 @@ const mixed = { 1, 2, name = "x" }    -- both parts
 
 - Prefer contiguous, 1-based arrays for lists.
 - Fill arrays upward from 1. Never start by writing a high index:
+
   ```lua
   -- Anti-pattern: no array part reserved, entries go to hash
   local t = {}
@@ -923,6 +946,7 @@ const mixed = { 1, 2, name = "x" }    -- both parts
   -- Better: reserve, or build in order
   local t2 = table.create(1000)
   ```
+
 - Use `table.create(count)` when the final size or an upper bound is known.
   `table.create(count, value)` fills it immediately if needed.
 - Use `table.move(source, first, last, target, destination)` for bulk
@@ -1064,6 +1088,7 @@ print(#t) -- may return 3 or 5; both are valid borders
   end
   ```
 - **Pooling** avoids instance/tween allocation churn:
+
   ```lua
   local Pool = {}
   Pool.__index = Pool
@@ -1092,13 +1117,16 @@ print(#t) -- may return 3 or 5; both are valid borders
   	table.insert(self._available, obj)
   end
   ```
+
   Pool projectiles, particles, UI items, and effect instances. Do not pool
   objects whose external references must become invalid; clear callbacks and
   state in `reset`.
+
 - **Metatables in hot loops:** `__index`/`__newindex` calls add up. Prefer plain
   arrays and hash maps in the hottest inner loops. `__iter` (`for k, v in object
-  do`) is a clean Luau API feature, not a speed optimization.
+do`) is a clean Luau API feature, not a speed optimization.
 - **Unique sentinel keys** can distinguish "unset" from `nil`:
+
   ```lua
   local function Symbol(name: string)
   	local self = newproxy(true)
@@ -1111,8 +1139,10 @@ print(#t) -- may return 3 or 5; both are valid borders
   local NONE = Symbol("None")
   local settings = { volume = NONE }
   ```
+
   Use sparingly; a plain sentinel string/table or an explicit `hasX` boolean is
   often simpler and more serializable.
+
 - **Prefer explicit tables/arrays over class/metatable indirection** in hot
   loops. A method call `obj:method()` resolves the method through `__index`
   every time; caching the method locally (`local method = obj.method`) can help
@@ -1293,6 +1323,7 @@ on the server; never trust decoded values blindly.
   inventory, chat, anything that must arrive once.
 - **Delta compression:** send only changed fields, optionally with a dirty
   bitmask byte:
+
   ```lua
   const DirtyFlags = table.freeze({
   	Position = 0b0001,
@@ -1305,6 +1336,7 @@ on the server; never trust decoded values blindly.
   	-- write quantized position fields only
   end
   ```
+
 - **Avoid `RemoteFunction:InvokeClient` on the server.** A client that never
   answers blocks the server thread forever. Use two event directions with a
   request id and timeout. In The-Pleek, network declarations belong in
@@ -1366,6 +1398,7 @@ print(makeCounter() == makeCounter()) -- false: new closure each time
 
 - Any closure that captures values from scope is not free. In hot loops create
   one function and pass values as arguments:
+
   ```lua
   -- Allocates a closure per entity per frame
   for _, entity in entities do
@@ -1379,6 +1412,7 @@ print(makeCounter() == makeCounter()) -- false: new closure each time
   	task.spawn(update, entity, dt)
   end
   ```
+
 - Prefer `pcall(fn, arg1, arg2)` over `pcall(function() fn(arg1, arg2) end)`.
   The same applies to `xpcall`, event handlers, and task APIs.
 - Luau creates a **fresh loop variable per iteration** (`for i = 1, 3` closures
@@ -1423,8 +1457,8 @@ end
   - `1` (default): line where `error()` is called
   - `2`: caller of the function
   - `3+`: further up the stack
-  Use level `2` in public module APIs so errors point at the caller, not
-  internal implementation lines.
+    Use level `2` in public module APIs so errors point at the caller, not
+    internal implementation lines.
 - `assert(value, message)` returns its arguments and narrows types in strict
   mode:
   ```lua
@@ -1482,13 +1516,13 @@ or server threads.
 
 ### 8.1 Pick the right clock
 
-| Function | What it is | Use for |
-| --- | --- | --- |
-| `os.clock()` | monotonic, high precision | benchmarks, deltas, profiling |
-| `os.time()` | Unix seconds | storing dates/cooldowns in DataStores |
-| `tick()` | epoch, deprecated | do not use |
-| `workspace:GetServerTimeNow()` | server-synchronized time | hit reg, replay, network timers |
-| `DateTime.now()` | formatted/object date-time | UI/log display |
+| Function                       | What it is                 | Use for                               |
+| ------------------------------ | -------------------------- | ------------------------------------- |
+| `os.clock()`                   | monotonic, high precision  | benchmarks, deltas, profiling         |
+| `os.time()`                    | Unix seconds               | storing dates/cooldowns in DataStores |
+| `tick()`                       | epoch, deprecated          | do not use                            |
+| `workspace:GetServerTimeNow()` | server-synchronized time   | hit reg, replay, network timers       |
+| `DateTime.now()`               | formatted/object date-time | UI/log display                        |
 
 - For daily rewards/cooldowns store `os.time()` on the server and compare with
   `os.time()` on the server. Never trust client time.
@@ -1590,6 +1624,7 @@ only has regions around the player.
 - A module body error is cached; every later require returns the same error.
   Look for the first error in the console.
 - Split loading from starting when initialization order matters:
+
   ```lua
   local Service = {}
 
@@ -1599,9 +1634,12 @@ only has regions around the player.
 
   return Service
   ```
+
   The project loaders discover modules and require them; keep module top-level
   side effects safe and idempotent.
+
 - **`PlayerAdded` misses players already in the server** (common in Studio):
+
   ```lua
   local function onPlayerAdded(player: Player)
   	-- set up player
@@ -1612,6 +1650,7 @@ only has regions around the player.
   	task.spawn(onPlayerAdded, player)
   end
   ```
+
 - **Character lifecycle:** `player.Character` can be nil or the old character
   during respawn, and children may not have arrived yet. Connect
   `CharacterAdded` and also handle the current character if present. Use a
@@ -1622,6 +1661,7 @@ only has regions around the player.
 - **Shutdown saving:** `PlayerRemoving` does not cover server shutdown. Use
   `game:BindToClose` and save players **in parallel**, not sequentially; there
   is a roughly 30-second budget:
+
   ```lua
   game:BindToClose(function()
   	if RunService:IsStudio() then
@@ -1647,6 +1687,7 @@ only has regions around the player.
   	end
   end)
   ```
+
   Combine with DataStore session locking; otherwise the old server may still be
   writing while the player joins a new one.
 
@@ -1794,13 +1835,13 @@ end
 
 ### 9.3 Luau limits
 
-| Limit | Value |
-| --- | --- |
-| Locals per function | 200 (including parameters) |
-| Upvalues per function | 200 |
-| Registers per function | 255 |
-| Constants per function | 2^23 |
-| Instructions per function | 1,000,000,000 |
+| Limit                     | Value                      |
+| ------------------------- | -------------------------- |
+| Locals per function       | 200 (including parameters) |
+| Upvalues per function     | 200                        |
+| Registers per function    | 255                        |
+| Constants per function    | 2^23                       |
+| Instructions per function | 1,000,000,000              |
 
 If you hit a "too many local variables" error, split the function. Large lookup
 tables belong in a ModuleScript, not inline in a single function body.
@@ -1870,8 +1911,8 @@ mappings in [CLAUDE.md](./CLAUDE.md).
   - it runs fade mixing from one shared `Stepper.Renderstep("SoundMixing", ...)`
     instead of a loop per sound;
   - it uses handle methods (`FadeOut`, `DestroyAfter`, `Destroy`) for lifecycle.
-  Follow those patterns when extending audio; do not create per-sound render
-  steps or uncached manifest walks.
+    Follow those patterns when extending audio; do not create per-sound render
+    steps or uncached manifest walks.
 - **`Value`** (`ReplicatedStorage.Util.Value`) is observable state, useful for
   settings/FFlags/shared state. It is not a substitute for plain arrays/fields
   in per-entity per-frame inner loops: `set` dispatches listeners with
@@ -1966,51 +2007,51 @@ smallest relevant validation from `CLAUDE.md`:
 
 ### Common anti-patterns and fixes
 
-| Anti-pattern | Better approach |
-| --- | --- |
-| `Instance.new("Part", workspace)` then configuring properties | Configure first, set `Parent` last |
-| Repeated `GetService`/`FindFirstChild` in a loop | Cache at module/lifecycle load |
-| Per-frame `{ ... }`, closures, string interpolation | Reuse tables, pass args, use `..` / `table.concat` |
-| Localizing `math.sqrt`, `table.insert`, etc. for speed | Leave globals; rely on imports/fastcalls |
-| Using `getfenv`/`setfenv` "for compatibility" | Remove them |
-| `wait`/`spawn`/`delay` | `task.wait`/`task.spawn`/`task.defer` |
-| `pcall(function() fn(args) end)` in hot loop | `pcall(fn, args)` |
-| `for _, v in ...` over varargs | `table.pack`, `select`, or `{...}` |
-| `#{...}` / `#t` as a count with nils/holes | `select("#", ...)` / `table.pack(...).n` / explicit count |
-| `table.remove(t, i)` in large unordered loops | O(1) swap-remove |
-| Removing from a list in a forward loop | Iterate backwards or mark/filter |
-| Growing arrays one insert at a time from empty | `table.create(n)` |
-| `table.clear(t)` on a huge table kept forever | Note retained capacity; clear/resize intentionally |
-| `#dictionary == 0` | `next(dictionary) == nil` |
-| Sparse arrays with many holes | Contiguous 1-based arrays or hash map |
-| `table.isFrozen` | `table.isfrozen` (lowercase `f`) |
-| `: void` return type | `()` |
-| `{ ok: T } \| { err: E }` Result | Tagged union with `success: true/false` |
-| `typeof(t.Field)` as enum type | `keyof<typeof(t)>` |
-| Type error treated as compile error | Fail CI on strict type errors |
-| `math.floor(x)` in a hot numeric loop | `x // 1` (measure; `math.floor` outside hot paths) |
-| `math.isnan(x)` in a tight branch | `x ~= x` (use `math.isfinite` at boundaries) |
-| String interpolation in a hot loop | `..` or build reusable array + `table.concat` |
-| Deep recursion / tail-call recursion | Loop or explicit stack |
-| Assuming event handlers run immediately | Write for Deferred; yield or use completion event |
-| `WaitForChild(name)` without timeout on client | Pass timeout; handle nil |
-| Assuming streamed part exists on client | Timeout/atomic/persistent/tags; check content |
-| Saving only in `PlayerRemoving` | Also `game:BindToClose` in parallel with deadline |
-| Client-side instance/attribute change expecting server | Send validated remote; only own physics replicates |
-| `HttpService:JSONEncode({})` expecting `{}` | Returns `[]`; use sentinel or omit/expect array |
-| Sharing state via ModuleScript across realms | Separate VMs; use remotes or `SharedTable` |
-| `require("Modules/X")` with no prefix | `./`, `../`, `@self/`, or `@game/` prefix |
-| Persisting `EnumItem.Value` as stable | Map to your own IDs and back |
-| `RemoteFunction:InvokeClient` blocking server | Two events + request id + timeout |
-| `UnreliableRemoteEvent` near/over 1000 bytes | Keep well under 900; quantize/compress/batch |
-| RawLib call wrapped in `pcall` per iteration | Validate before loop; raw call propagates errors |
-| Assuming `RawLib` getters are always faster | Benchmark with/without `--!native`; use on measured hot paths |
-| Blanket raw/cached property replacement | Use typed wrappers in hot paths; keep normal access elsewhere |
-| `getfenv`/`_G`/`shared` global state | ModuleScripts and explicit APIs |
-| Optimizing startup/config code | Keep readable; profile hot paths first |
-| Deep metatable/`__index` chains in inner loops | Plain tables/arrays; cache methods where needed |
-| Unbounded memoization/caches | Bounded cache, eviction, weak modes (`"ks"`/`"kvs"`) |
-| Benchmarking only once or only in Studio | Warm up, repeat, measure actual target mode |
+| Anti-pattern                                                  | Better approach                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------------- |
+| `Instance.new("Part", workspace)` then configuring properties | Configure first, set `Parent` last                            |
+| Repeated `GetService`/`FindFirstChild` in a loop              | Cache at module/lifecycle load                                |
+| Per-frame `{ ... }`, closures, string interpolation           | Reuse tables, pass args, use `..` / `table.concat`            |
+| Localizing `math.sqrt`, `table.insert`, etc. for speed        | Leave globals; rely on imports/fastcalls                      |
+| Using `getfenv`/`setfenv` "for compatibility"                 | Remove them                                                   |
+| `wait`/`spawn`/`delay`                                        | `task.wait`/`task.spawn`/`task.defer`                         |
+| `pcall(function() fn(args) end)` in hot loop                  | `pcall(fn, args)`                                             |
+| `for _, v in ...` over varargs                                | `table.pack`, `select`, or `{...}`                            |
+| `#{...}` / `#t` as a count with nils/holes                    | `select("#", ...)` / `table.pack(...).n` / explicit count     |
+| `table.remove(t, i)` in large unordered loops                 | O(1) swap-remove                                              |
+| Removing from a list in a forward loop                        | Iterate backwards or mark/filter                              |
+| Growing arrays one insert at a time from empty                | `table.create(n)`                                             |
+| `table.clear(t)` on a huge table kept forever                 | Note retained capacity; clear/resize intentionally            |
+| `#dictionary == 0`                                            | `next(dictionary) == nil`                                     |
+| Sparse arrays with many holes                                 | Contiguous 1-based arrays or hash map                         |
+| `table.isFrozen`                                              | `table.isfrozen` (lowercase `f`)                              |
+| `: void` return type                                          | `()`                                                          |
+| `{ ok: T } \| { err: E }` Result                              | Tagged union with `success: true/false`                       |
+| `typeof(t.Field)` as enum type                                | `keyof<typeof(t)>`                                            |
+| Type error treated as compile error                           | Fail CI on strict type errors                                 |
+| `math.floor(x)` in a hot numeric loop                         | `x // 1` (measure; `math.floor` outside hot paths)            |
+| `math.isnan(x)` in a tight branch                             | `x ~= x` (use `math.isfinite` at boundaries)                  |
+| String interpolation in a hot loop                            | `..` or build reusable array + `table.concat`                 |
+| Deep recursion / tail-call recursion                          | Loop or explicit stack                                        |
+| Assuming event handlers run immediately                       | Write for Deferred; yield or use completion event             |
+| `WaitForChild(name)` without timeout on client                | Pass timeout; handle nil                                      |
+| Assuming streamed part exists on client                       | Timeout/atomic/persistent/tags; check content                 |
+| Saving only in `PlayerRemoving`                               | Also `game:BindToClose` in parallel with deadline             |
+| Client-side instance/attribute change expecting server        | Send validated remote; only own physics replicates            |
+| `HttpService:JSONEncode({})` expecting `{}`                   | Returns `[]`; use sentinel or omit/expect array               |
+| Sharing state via ModuleScript across realms                  | Separate VMs; use remotes or `SharedTable`                    |
+| `require("Modules/X")` with no prefix                         | `./`, `../`, `@self/`, or `@game/` prefix                     |
+| Persisting `EnumItem.Value` as stable                         | Map to your own IDs and back                                  |
+| `RemoteFunction:InvokeClient` blocking server                 | Two events + request id + timeout                             |
+| `UnreliableRemoteEvent` near/over 1000 bytes                  | Keep well under 900; quantize/compress/batch                  |
+| RawLib call wrapped in `pcall` per iteration                  | Validate before loop; raw call propagates errors              |
+| Assuming `RawLib` getters are always faster                   | Benchmark with/without `--!native`; use on measured hot paths |
+| Blanket raw/cached property replacement                       | Use typed wrappers in hot paths; keep normal access elsewhere |
+| `getfenv`/`_G`/`shared` global state                          | ModuleScripts and explicit APIs                               |
+| Optimizing startup/config code                                | Keep readable; profile hot paths first                        |
+| Deep metatable/`__index` chains in inner loops                | Plain tables/arrays; cache methods where needed               |
+| Unbounded memoization/caches                                  | Bounded cache, eviction, weak modes (`"ks"`/`"kvs"`)          |
+| Benchmarking only once or only in Studio                      | Warm up, repeat, measure actual target mode                   |
 
 ---
 
@@ -2018,49 +2059,49 @@ smallest relevant validation from `CLAUDE.md`:
 
 ### Syntax and engine quick reference
 
-| Feature | Example | Use for |
-| --- | --- | --- |
-| Const binding | `const x = 0` | Block reassignment; no runtime speedup |
-| Compound assign | `x += 1` | Shorter, evaluates LHS once |
-| Continue | `continue` | Skip iteration |
-| String interpolation | `` `hi {x}` `` | Readability in cold code; lowered to format |
-| Concatenation | `a .. b .. c` | Hot paths; single `CONCAT` range |
-| If expression | `if a then b else c` | Inline conditional, `else` required |
-| Generalized iteration | `for k, v in t do` | Recommended table iteration |
-| Type cast | `x :: T` | Tell checker; runtime no-op |
-| Optional/union | `T?`, `A \| B` | Type checking only |
-| Tagged union | `{ success: true, value: T }` | Result/event variants |
-| `never` | `x: never` | Exhaustiveness checking |
-| Generic | `<T>` / `<T...>` | Reusable typed APIs |
-| Read-only type | `read x: T` | Type-only immutability |
-| Freeze | `table.freeze(t)` | Runtime shallow immutability |
-| `table.isfrozen` | `table.isfrozen(t)` | Lowercase `f` |
-| `table.create` | `table.create(n)` | Reserve array capacity |
-| `table.clear` | `table.clear(t)` | Reuse without allocation |
-| `table.clone` | `table.clone(t)` | Shallow copy |
-| `table.move` | `table.move(src, 1, #src, 1, dst)` | Bulk copy/shift |
-| Swap-remove | `t[i] = t[#t]; t[#t] = nil` | O(1) unordered removal |
-| `table.pack`/`unpack` | `pack.n`, `unpack(pack, 1, pack.n)` | Preserve trailing nils |
-| `select` | `select("#", ...)`, `select(-1, ...)` | Vararg count/last item, no table |
-| `buffer.create` | `buffer.create(n)` | Fixed binary payload buffer |
-| Buffer bounds | `buffer.len(buf)` | Validate reads from clients |
-| `bit32` masks | `bit32.band(flags, mask) ~= 0` | Flags/dirty bits/compact fields |
-| `vector` | `vector.create(x, y, z)` | Allocation-free pure math |
-| Native | `--!native`, `@native` | CPU-heavy server loops after profiling |
-| Error level | `error(msg, 2)` | Point at caller |
-| Error objects | `error(obj, 0)` | No position prefix |
-| `assert` | `local x = assert(v, "why")` | Return + narrow |
-| `xpcall` traceback | handler runs before unwind | Network/task boundaries |
-| `task` | `task.spawn`, `task.defer`, `task.delay` | Replace legacy waits |
-| `os.clock` | `os.clock()` | Benchmarks/deltas |
-| Server time | `workspace:GetServerTimeNow()` | Network/hit-reg timing |
-| GetProperty pattern | `GetProperty(instance, "Name")` | Typed raw getter (with native) |
-| Method cache | `local Destroy = game.Destroy; Destroy(part)` | Avoid repeated method lookup |
-| Raycast params reuse | mutate `FilterDescendantsInstances` | Avoid per-cast allocation |
-| Signal | `GetPropertyChangedSignal("Position")` | Specific, cheaper change signal |
-| Shutdown save | `game:BindToClose(fn)` | Save in parallel with deadline |
-| String require | `require("@game/ReplicatedStorage/X")` | Path instead of chain; literal only |
-| Enum mapping | own ID table | Do not persist `EnumItem.Value` |
+| Feature               | Example                                       | Use for                                     |
+| --------------------- | --------------------------------------------- | ------------------------------------------- |
+| Const binding         | `const x = 0`                                 | Block reassignment; no runtime speedup      |
+| Compound assign       | `x += 1`                                      | Shorter, evaluates LHS once                 |
+| Continue              | `continue`                                    | Skip iteration                              |
+| String interpolation  | `` `hi {x}` ``                                | Readability in cold code; lowered to format |
+| Concatenation         | `a .. b .. c`                                 | Hot paths; single `CONCAT` range            |
+| If expression         | `if a then b else c`                          | Inline conditional, `else` required         |
+| Generalized iteration | `for k, v in t do`                            | Recommended table iteration                 |
+| Type cast             | `x :: T`                                      | Tell checker; runtime no-op                 |
+| Optional/union        | `T?`, `A \| B`                                | Type checking only                          |
+| Tagged union          | `{ success: true, value: T }`                 | Result/event variants                       |
+| `never`               | `x: never`                                    | Exhaustiveness checking                     |
+| Generic               | `<T>` / `<T...>`                              | Reusable typed APIs                         |
+| Read-only type        | `read x: T`                                   | Type-only immutability                      |
+| Freeze                | `table.freeze(t)`                             | Runtime shallow immutability                |
+| `table.isfrozen`      | `table.isfrozen(t)`                           | Lowercase `f`                               |
+| `table.create`        | `table.create(n)`                             | Reserve array capacity                      |
+| `table.clear`         | `table.clear(t)`                              | Reuse without allocation                    |
+| `table.clone`         | `table.clone(t)`                              | Shallow copy                                |
+| `table.move`          | `table.move(src, 1, #src, 1, dst)`            | Bulk copy/shift                             |
+| Swap-remove           | `t[i] = t[#t]; t[#t] = nil`                   | O(1) unordered removal                      |
+| `table.pack`/`unpack` | `pack.n`, `unpack(pack, 1, pack.n)`           | Preserve trailing nils                      |
+| `select`              | `select("#", ...)`, `select(-1, ...)`         | Vararg count/last item, no table            |
+| `buffer.create`       | `buffer.create(n)`                            | Fixed binary payload buffer                 |
+| Buffer bounds         | `buffer.len(buf)`                             | Validate reads from clients                 |
+| `bit32` masks         | `bit32.band(flags, mask) ~= 0`                | Flags/dirty bits/compact fields             |
+| `vector`              | `vector.create(x, y, z)`                      | Allocation-free pure math                   |
+| Native                | `--!native`, `@native`                        | CPU-heavy server loops after profiling      |
+| Error level           | `error(msg, 2)`                               | Point at caller                             |
+| Error objects         | `error(obj, 0)`                               | No position prefix                          |
+| `assert`              | `local x = assert(v, "why")`                  | Return + narrow                             |
+| `xpcall` traceback    | handler runs before unwind                    | Network/task boundaries                     |
+| `task`                | `task.spawn`, `task.defer`, `task.delay`      | Replace legacy waits                        |
+| `os.clock`            | `os.clock()`                                  | Benchmarks/deltas                           |
+| Server time           | `workspace:GetServerTimeNow()`                | Network/hit-reg timing                      |
+| GetProperty pattern   | `GetProperty(instance, "Name")`               | Typed raw getter (with native)              |
+| Method cache          | `local Destroy = game.Destroy; Destroy(part)` | Avoid repeated method lookup                |
+| Raycast params reuse  | mutate `FilterDescendantsInstances`           | Avoid per-cast allocation                   |
+| Signal                | `GetPropertyChangedSignal("Position")`        | Specific, cheaper change signal             |
+| Shutdown save         | `game:BindToClose(fn)`                        | Save in parallel with deadline              |
+| String require        | `require("@game/ReplicatedStorage/X")`        | Path instead of chain; literal only         |
+| Enum mapping          | own ID table                                  | Do not persist `EnumItem.Value`             |
 
 ### Core rules in one sentence each
 
@@ -2136,4 +2177,3 @@ smallest relevant validation from `CLAUDE.md`:
 > solver (August 2026). Luau and Roblox change regularly; when behavior or a
 > feature looks unexpected, verify against the current Creator Docs and the
 > project's pinned toolchain.
-
