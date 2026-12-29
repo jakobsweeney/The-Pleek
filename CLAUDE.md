@@ -863,6 +863,8 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/Feet/Footsteps.luau` -- step sounds, silences Roblox's own
 - `src/client/Pleek/Voice.luau` -- body loops and occasional calls
 - `src/client/Pleek/SoundFolders.luau` -- finds the Sound objects in Content
+- `src/client/Pleek/Jiggle/init.luau` -- which parts wobble and how much; runs SmartBone2
+- `src/client/Pleek/Jiggle/Chains.luau` -- connects the bones to SmartBone2
 - `src/client/Front/RoundHud.luau` -- role and timer text
 
 Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
@@ -875,6 +877,7 @@ The place file must provide:
   step plays one from every folder (`StepThud`, `StepWet`)
 - body `Sound`s in `ReplicatedStorage.Content.Sounds.PleekVoice`, in the folders
   `Loops` and `Calls`
+- SmartBone2 anywhere in `ReplicatedStorage`; without it nothing wobbles
 - parts tagged `SurvivorSpawn` and `PleekSpawn` in the map
 - normal `SpawnLocation`s in the lobby, for caught players and late joiners
 
