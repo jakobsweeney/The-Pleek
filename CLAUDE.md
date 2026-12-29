@@ -39,7 +39,7 @@ represented in `default.project.json`.
   assuming import order.
 - The server sets `workspace.ServerStarted` after its Scene modules are loaded.
   The client waits for this attribute before starting its bootstrap.
-- `src/lib/server/` is currently absent in the filesystem but is already mapped
+- `src/lib/server/` is currently empty (a `.gitkeep` holds its place) and is mapped
   by `default.project.json` to `ServerStorage.Util`. Server-only shared code
   belongs there when it is added.
 
@@ -133,7 +133,7 @@ Client modules must obey these ownership boundaries:
 
 Server-owned systems and the generated BlinkBlox server module. Gameplay code
 must validate state and client intent on the server; the client is untrusted.
-This folder currently contains `Net.luau` only.
+It contains the generated `Net.luau`, `Round/` and `Pleek/`.
 
 #### Server folder organization
 
@@ -839,6 +839,37 @@ through the pinned environment where available.
   fields for private state, and contextual logger categories.
 - Match nearby formatting. Luau files commonly use tabs, but do not reformat
   unrelated code.
+
+## Rounds and the Pleek
+
+One random player becomes the Pleek each round; everyone else is a survivor.
+The Pleek is player-controlled, there is no monster AI.
+
+- `src/config/Round.luau` -- round timing, minimum players, spawn tags
+- `src/config/Pleek.luau` -- speed, attack, model size, animation IDs
+- `src/server/Round/init.luau` -- round loop, role pick, win conditions
+- `src/server/Pleek/Rig.luau` -- makes the prefab controllable
+- `src/server/Pleek/Attack.luau` -- server-checked attack, input through a Tool
+- `src/server/Pleek/Control.luau` -- swaps a player into the Pleek
+- `src/server/Pleek/Sandbox.luau` -- movement test mode, see below
+- `src/server/Pleek/Speed.luau` -- speeds the Pleek up over the round
+- `src/client/Pleek/Movement.luau` -- heavy starts, stops and turns
+- `src/client/Pleek/Animations.luau` -- animations, camera and dance key
+- `src/client/Pleek/Feet.luau` -- walks the legs by moving the IKControl targets
+- `src/client/Front/RoundHud.luau` -- role and timer text
+
+Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
+spawns as the Pleek, so movement can be tested alone.
+
+The place file must provide:
+
+- the model at `ServerStorage.Content.Prefabs.Characters.Pleek`
+- parts tagged `SurvivorSpawn` and `PleekSpawn` in the map
+- normal `SpawnLocation`s in the lobby, for caught players and late joiners
+
+State is replicated through attributes: `RoundPhase`, `RoundEndsAt` and
+`RoundWinner` on `Workspace`, `Role` on each `Player`, and `IsPleek` on the
+Pleek's character.
 
 ## Runtime systems
 

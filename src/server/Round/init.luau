@@ -1,0 +1,231 @@
+--!strict
+-- Round
+
+--[=[
+	Runs the match: wait for players, pick one at random to be the Pleek, and
+	play until every survivor is caught, the time runs out or the Pleek is gone.
+
+	Clients read the state from attributes:
+	- Workspace.RoundPhase, Workspace.RoundEndsAt, Workspace.RoundWinner
+	- Player.Role ("Pleek", "Survivor" or nil when not in the round)
+
+	Caught players and late joiners respawn at the normal SpawnLocations, so
+	those should be placed in the lobby.
+]=]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Util = ReplicatedStorage.Util
+local Configs = ReplicatedStorage.Configs
+
+local Log = require(Util.Debug).Log
+local Timer = require(Util.Runtime).Timer
+local RoundConfig = require(Configs.Round)
+
+local Attack = require(ServerStorage.Scene.Pleek.Attack)
+local Control = require(ServerStorage.Scene.Pleek.Control)
+local Rig = require(ServerStorage.Scene.Pleek.Rig)
+local Speed = require(ServerStorage.Scene.Pleek.Speed)
+
+local logger = Log:ForContext("Round")
+
+type Survivors = { [Player]: Model }
+
+local POLL_INTERVAL = 0.25
+local RETRY_DELAY = 5
+
+local random = Random.new()
+
+local function setPhase(phase: RoundConfig.Phase, length: number?)
+	Workspace:SetAttribute("RoundEndsAt", if length then Workspace:GetServerTimeNow() + length else nil)
+	Workspace:SetAttribute("RoundPhase", phase)
+end
+
+local function getLivingCharacter(player: Player): Model?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if
+		character
+		and humanoid
+		and humanoid.Health > 0
+		and character:FindFirstChild("HumanoidRootPart")
+		and character:IsDescendantOf(Workspace)
+	then
+		return character
+	end
+	return nil
+end
+
+local function getReadyPlayers(): { Player }
+	local ready = {}
+	for _, player in Players:GetPlayers() do
+		if getLivingCharacter(player) then
+			table.insert(ready, player)
+		end
+	end
+	return ready
+end
+
+local function getSpawns(tag: string): { BasePart }
+	local spawns = {}
+	for _, instance in CollectionService:GetTagged(tag) do
+		if instance:IsA("BasePart") and instance:IsDescendantOf(Workspace) then
+			table.insert(spawns, instance)
+		end
+	end
+
+	if #spawns == 0 then
+		logger:Warn("No parts are tagged {Tag}; players start where they stand", tag)
+	end
+	random:Shuffle(spawns)
+	return spawns
+end
+
+local function placeSurvivors(survivors: Survivors)
+	local spawns = getSpawns(RoundConfig.SurvivorSpawnTag)
+	if #spawns == 0 then
+		return
+	end
+
+	local index = 0
+	for _, character in survivors do
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if root and root:IsA("BasePart") and humanoid then
+			Control.PlaceOnSpawn(character, root, humanoid, spawns[index % #spawns + 1])
+			index += 1
+		end
+	end
+end
+
+-- Drops everyone who died, reset or left. Their new character is not the one
+-- that entered the round.
+local function removeCaught(survivors: Survivors)
+	for player, character in survivors do
+		if getLivingCharacter(player) ~= character then
+			survivors[player] = nil
+			player:SetAttribute("Role", nil)
+		end
+	end
+end
+
+local function waitForWinner(pleek: Player, rig: Rig.Rig, survivors: Survivors): RoundConfig.Role
+	local timer = Timer.new(RoundConfig.RoundLength)
+
+	while true do
+		task.wait(POLL_INTERVAL)
+		removeCaught(survivors)
+
+		if next(survivors) == nil then
+			return "Pleek"
+		end
+		if timer:Expired() or getLivingCharacter(pleek) ~= rig.Model then
+			return "Survivor"
+		end
+	end
+end
+
+local function returnToLobby(player: Player)
+	player:SetAttribute("Role", nil)
+	if player.Parent == Players then
+		-- LoadCharacter yields and errors if the player leaves meanwhile.
+		task.spawn(function()
+			local success, message = pcall(player.LoadCharacter, player)
+			if not success then
+				logger:Warn("Could not respawn {Player}: {Error}", player.Name, message)
+			end
+		end)
+	end
+end
+
+local function playRound()
+	local ready = getReadyPlayers()
+	if #ready < RoundConfig.MinPlayers then
+		return
+	end
+
+	local rig = Rig.Create()
+	if not rig then
+		task.wait(RETRY_DELAY)
+		return
+	end
+
+	local pleek = ready[random:NextInteger(1, #ready)]
+	local survivors: Survivors = {}
+	for _, player in ready do
+		local character = getLivingCharacter(player)
+		if player ~= pleek and character then
+			survivors[player] = character
+			player:SetAttribute("Role", "Survivor")
+		end
+	end
+	pleek:SetAttribute("Role", "Pleek")
+
+	placeSurvivors(survivors)
+	Control.Become(pleek, rig, getSpawns(RoundConfig.PleekSpawnTag)[1])
+	Attack.Equip(rig, function(): { Model }
+		local targets = {}
+		for _, character in survivors do
+			table.insert(targets, character)
+		end
+		return targets
+	end)
+
+	logger:Info("{Player} is the Pleek", pleek.Name)
+	Workspace:SetAttribute("RoundWinner", nil)
+	setPhase("Playing", RoundConfig.RoundLength)
+	Speed.Start(rig, RoundConfig.RoundLength)
+
+	local winner = waitForWinner(pleek, rig, survivors)
+
+	Workspace:SetAttribute("RoundWinner", winner)
+	setPhase("Ended", RoundConfig.EndedLength)
+
+	-- Nobody can be hit once the round is decided.
+	local finishers = table.clone(survivors)
+	table.clear(survivors)
+	task.wait(RoundConfig.EndedLength)
+
+	returnToLobby(pleek)
+	for player in finishers do
+		returnToLobby(player)
+	end
+	-- A Pleek who left takes no LoadCharacter call, so clear the body here.
+	if rig.Model.Parent and pleek.Parent ~= Players then
+		rig.Model:Destroy()
+	end
+end
+
+local function runRounds()
+	while true do
+		setPhase("Waiting")
+		while #Players:GetPlayers() < RoundConfig.MinPlayers do
+			task.wait(1)
+		end
+
+		setPhase("Intermission", RoundConfig.IntermissionLength)
+		task.wait(RoundConfig.IntermissionLength)
+
+		-- One broken round must not stop every later one.
+		local success, message = xpcall(playRound, debug.traceback)
+		if not success then
+			logger:Error("Round failed: {Error}", message)
+			for _, player in Players:GetPlayers() do
+				if player:GetAttribute("Role") then
+					returnToLobby(player)
+				end
+			end
+			task.wait(RETRY_DELAY)
+		end
+	end
+end
+
+if RoundConfig.Enabled then
+	task.spawn(runRounds)
+end
+
+return nil

@@ -1,6 +1,6 @@
 --!strict
 
-export type ActionName = "Interact" | "Sprint"
+export type ActionName = "Interact" | "Sprint" | "Dance"
 
 export type TouchButton = {
 	Text: string,
@@ -24,6 +24,10 @@ local Actions: { [ActionName]: Action } = {
 		Keyboard = { Enum.KeyCode.LeftShift },
 		Gamepad = { Enum.KeyCode.ButtonL3 },
 		Touch = { Text = "Run", Position = UDim2.new(1, -180, 1, -60), Size = 64 },
+	},
+	Dance = {
+		Keyboard = { Enum.KeyCode.G },
+		Gamepad = { Enum.KeyCode.DPadDown },
 	},
 }
 

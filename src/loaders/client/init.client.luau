@@ -123,6 +123,10 @@ if not workspace:GetAttribute("ServerStarted") then
 end
 
 GuiService.AutoSelectGuiEnabled = false
-PlayerGui.SelectionImageObject = Gui.GamepadSelection
+-- Optional: without it, Roblox uses its default gamepad selection box.
+local gamepadSelection = Gui:FindFirstChild("GamepadSelection")
+if gamepadSelection and gamepadSelection:IsA("GuiObject") then
+	PlayerGui.SelectionImageObject = gamepadSelection
+end
 
 xpcall(Startup, OnFail)
