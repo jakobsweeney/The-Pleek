@@ -45,10 +45,9 @@ local Pleek = {
 
 	-- Procedural legs, measured in leg lengths.
 	-- Distance covered by one full cycle (a step with each foot) at WalkSpeed.
-	-- Raise it if the legs move too fast. Much longer needs a higher MaxCrouch,
-	-- or the feet cannot reach.
-	StrideLength = 1.2,
-	-- How far the body may sink to let the feet reach. Lower it if the arms
+	-- Raise it if the legs move too fast. Above 2 the feet cannot reach.
+	StrideLength = 1.8,
+	-- How far the body sinks onto each foot. Lower it if the arms
 	-- touch the ground.
 	MaxCrouch = 0.06,
 	-- Distance between the feet. 1 = as wide as the rig stands, 0 = in one line.
@@ -58,7 +57,7 @@ local Pleek = {
 	-- How far above or below the body a foot may find ground.
 	FootReach = 0.4,
 	HipsBone = "Hips",
-	-- IKControls in the rig, one per leg. The Feet module moves their targets.
+	-- IKControls in the rig, one per leg. Feet/Targets gives them their targets.
 	LegControls = { "IK_Leg_L", "IK_Leg_R" },
 
 	AttackDamage = 50,

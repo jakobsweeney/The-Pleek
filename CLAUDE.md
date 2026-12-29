@@ -855,6 +855,10 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/server/Pleek/Speed.luau` -- speeds the Pleek up over the round
 - `src/client/Pleek/Movement.luau` -- heavy starts, stops and turns
 - `src/client/Pleek/Animations.luau` -- animations, camera and dance key
+- `src/client/Pleek/Feet/init.luau` -- runs the legs of every Pleek
+- `src/client/Pleek/Feet/Targets.luau` -- creates the IK targets in Terrain
+- `src/client/Pleek/Feet/Stepping.luau` -- decides when and where feet step
+- `src/client/Pleek/Feet/Weight.luau` -- sinks, shifts and leans the body
 - `src/client/Front/RoundHud.luau` -- role and timer text
 
 Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
