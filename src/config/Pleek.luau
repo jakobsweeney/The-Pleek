@@ -7,10 +7,10 @@ export type AnimationName = "Locomotion" | "Idle" | "Walk" | "Attack" | "Dance"
 -- Roblox animation asset IDs. 0 means "not uploaded yet" and is skipped.
 local Animations: { [AnimationName]: number } = {
 	-- The published animation graph that blends idle and walk by itself.
-	Locomotion = 134776362764152,
+	Locomotion = 100043474655675,
 	-- Separate clips, used when Locomotion is 0 or the graph does not work.
-	Idle = 70844601256897,
-	Walk = 132870704646932,
+	Idle = 119846033537635,
+	Walk = 117800128410647,
 	Attack = 0,
 	Dance = 0,
 }
@@ -59,6 +59,9 @@ local Pleek = {
 	HipsBone = "Hips",
 	-- IKControls in the rig, one per leg. Feet/Targets gives them their targets.
 	LegControls = { "IK_Leg_L", "IK_Leg_R" },
+	-- false: Feet/Legs works out the leg angles. true: the rig's IKControls do, but
+	-- they choose which way the knees and ankles bend by themselves.
+	UseIKControls = false,
 
 	AttackDamage = 50,
 	AttackRange = 9,

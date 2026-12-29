@@ -6,7 +6,8 @@
 
 	- Targets creates the IK targets.
 	- Stepping decides where the feet go.
-	- Weight moves the body over the feet.
+	- Weight moves the hips and the body with the steps.
+	- Legs bends the legs to reach the targets.
 	- This module finds the Pleeks and runs all of it every frame.
 ]=]
 
@@ -16,7 +17,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Log = require(ReplicatedStorage.Util.Debug).Log
+local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 
+local Legs = require("@self/Legs")
 local Stepping = require("@self/Stepping")
 local Targets = require("@self/Targets")
 local Weight = require("@self/Weight")
@@ -27,6 +30,8 @@ type Pleek = {
 	Root: BasePart,
 	Humanoid: Humanoid,
 	Feet: { Targets.Foot },
+	-- Empty while the rig's IKControls do the work.
+	Legs: { Legs.Leg },
 	Gait: Stepping.Gait,
 	Weight: Weight.Weight?,
 	Params: RaycastParams,
@@ -50,6 +55,19 @@ local function createPleek(model: Model): Pleek?
 		return nil
 	end
 
+	local legs: { Legs.Leg } = {}
+	if not PleekConfig.UseIKControls then
+		for _, foot in feet do
+			local leg = Legs.Create(foot, root)
+			if leg then
+				table.insert(legs, leg)
+			else
+				logger:Warn("{Leg} is not thigh, shin, ankle, foot; using its IKControl", foot.Control.Name)
+				foot.Control.Enabled = true
+			end
+		end
+	end
+
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { model }
@@ -59,6 +77,7 @@ local function createPleek(model: Model): Pleek?
 		Root = root,
 		Humanoid = humanoid,
 		Feet = feet,
+		Legs = legs,
 		Gait = Stepping.CreateGait(),
 		Weight = Weight.Create(model, root),
 		Params = params,
@@ -130,6 +149,17 @@ RunService.PreAnimation:Connect(function(dt: number)
 			updatePleek(pleek, dt)
 		else
 			removePleek(model)
+		end
+	end
+end)
+
+-- After the animation, which would overwrite the legs, and before physics.
+RunService.PreSimulation:Connect(function()
+	for model, pleek in pleeks do
+		if model:IsDescendantOf(Workspace) and pleek.Root:IsDescendantOf(model) then
+			for _, leg in pleek.Legs do
+				Legs.Update(leg, pleek.Root.CFrame)
+			end
 		end
 	end
 end)

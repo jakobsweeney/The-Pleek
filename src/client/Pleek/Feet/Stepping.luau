@@ -21,6 +21,9 @@ export type Gait = {
 	-- The clock, 0 to 1. One round is a step with every foot.
 	Phase: number,
 	IsMoving: boolean,
+	-- The body's velocity, a little delayed. Keeps a foot in the air from jumping to
+	-- the other side when the Pleek changes direction.
+	Velocity: Vector3,
 }
 
 -- Timing. Seconds a foot is in the air; higher gives longer, slower steps.
@@ -36,9 +39,9 @@ local MAX_STRIDE = 1.15
 -- How far in front a foot lands, compared to how far behind it lifts. Higher
 -- kicks further forward.
 local FRONT_SHARE = 0.7
--- A completely straight leg makes the knee and ankle snap. Steps get shorter
--- before the leg passes this share of its length.
-local MAX_STRETCH = 0.95
+-- Steps get shorter before the leg passes this share of its length. Legs softens
+-- what is left.
+local MAX_STRETCH = 0.98
 -- A planted foot is dragged along beyond this many times its reach.
 local MAX_DRAG = 1.25
 -- Never shorter than this, in leg lengths.
@@ -60,6 +63,9 @@ local SWING_CALM = 0.6
 local LIFT_EARLY = 0.9
 -- Lowest step height, as a share of the full one, for small steps.
 local MIN_LIFT = 0.4
+
+-- Seconds a foot in the air takes to follow a change of direction.
+local TURN_SMOOTHING = 0.1
 
 -- Ankle. How much the foot tilts with a leg behind and in front of the body.
 local HEEL_FOLLOW = 0.8
@@ -93,7 +99,7 @@ end
 
 -- The higher the animation holds the hips, the less far the feet can reach.
 local function updateMaxReach(foot: Targets.Foot, home: CFrame, dt: number)
-	local height = foot.Hip.TransformedWorldCFrame.Position.Y - home.Y
+	local height = foot.Hip.TransformedWorldCFrame.Position.Y - (home * foot.ToAnkle).Y
 	local longest = foot.BoneLength * MAX_STRETCH
 	local reach = math.max(math.sqrt(math.max(longest ^ 2 - height ^ 2, 0)), foot.LegLength * MIN_REACH)
 	foot.MaxReach += (reach - foot.MaxReach) * (1 - math.exp(-REACH_SMOOTHING * dt))
@@ -109,6 +115,7 @@ end
 local function startStep(foot: Targets.Foot, home: CFrame, rootCFrame: CFrame)
 	foot.StepFrom = foot.Pose
 	foot.StepOffset = rootCFrame:VectorToObjectSpace(foot.Pose.Position - home.Position)
+	foot.StepTurn = home.Rotation:ToObjectSpace(foot.Pose.Rotation)
 	foot.StepProgress = 0
 end
 
@@ -126,7 +133,12 @@ local function moveStep(
 	local home = rootCFrame * foot.Rest
 	local landing =
 		placeOnGround(home + velocity * secondsLeft + front, floorY, foot.LegLength * PleekConfig.FootReach, params)
-	local pose = foot.StepFrom:Lerp(landing, smoothstep(progress ^ SWING_DELAY))
+	local swing = smoothstep(progress ^ SWING_DELAY)
+	-- Turned relative to the body. Aiming at the landing itself makes the foot spin
+	-- the other way round when the body turns far during one step.
+	local rotation = home.Rotation * foot.StepTurn:Lerp(CFrame.identity, swing)
+	local position = foot.StepFrom.Position:Lerp(landing.Position, swing)
+	local pose = CFrame.new(position) * rotation
 
 	-- Aiming at the landing spot alone swings the foot past it and back, like a
 	-- kick. In the middle of the step it mostly travels along with the body.
@@ -209,8 +221,9 @@ local function updateMoving(
 		if foot.StepProgress then
 			progress = math.clamp(progress, foot.StepProgress, 1)
 			local secondsLeft = math.max(stepShare - position, 0) * cycle
-			local front = velocity.Unit * reach * FRONT_SHARE
-			moveStep(foot, rootCFrame, velocity, front, progress, secondsLeft, floorY, params)
+			local heading = if gait.Velocity.Magnitude > 0.01 then gait.Velocity.Unit else velocity.Unit
+			local front = heading * reach * FRONT_SHARE
+			moveStep(foot, rootCFrame, gait.Velocity, front, progress, secondsLeft, floorY, params)
 		else
 			holdPlanted(foot, home)
 		end
@@ -250,7 +263,7 @@ local function updateStanding(
 end
 
 function Stepping.CreateGait(): Gait
-	return { Phase = 0, IsMoving = false }
+	return { Phase = 0, IsMoving = false, Velocity = Vector3.zero }
 end
 
 --[=[
@@ -278,6 +291,7 @@ function Stepping.Update(
 		end
 	end
 
+	gait.Velocity = gait.Velocity:Lerp(velocity, 1 - math.exp(-dt / TURN_SMOOTHING))
 	local wasMoving = gait.IsMoving
 	gait.IsMoving = velocity.Magnitude > (if wasMoving then STOP_SPEED else START_SPEED)
 	if gait.IsMoving and not wasMoving then

@@ -12,11 +12,15 @@ local Workspace = game:GetService("Workspace")
 local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 
 export type Foot = {
+	Control: IKControl,
+	Bone: Bone,
+	-- From the foot to the ankle bone above it.
+	ToAnkle: CFrame,
 	Target: Attachment,
 	-- Where the foot rests, relative to the HumanoidRootPart.
 	Rest: CFrame,
 	Hip: Bone,
-	-- Straight from hip to foot in the resting rig, and along the bones.
+	-- Straight from hip to foot in the resting rig, and along the bones to the ankle.
 	LegLength: number,
 	BoneLength: number,
 	-- How far from under the body the foot can go without straightening the leg.
@@ -30,6 +34,8 @@ export type Foot = {
 	StepFrom: CFrame,
 	-- Where it began seen from the body, relative to the foot's resting place.
 	StepOffset: Vector3,
+	-- How the foot was turned when it lifted, relative to the body.
+	StepTurn: CFrame,
 	StepProgress: number?,
 }
 
@@ -49,9 +55,9 @@ function Targets.GetRest(root: BasePart, bone: Bone): CFrame
 	return root.CFrame:ToObjectSpace(base * cframe)
 end
 
-local function getBoneLength(hip: Instance, foot: Instance): number
+local function getBoneLength(hip: Instance, ankle: Instance?): number
 	local length = 0
-	local current: Instance? = foot
+	local current = ankle
 	while current and current ~= hip and current:IsA("Bone") do
 		length += current.Position.Magnitude
 		current = current.Parent
@@ -92,19 +98,25 @@ function Targets.Create(model: Model, root: BasePart): { Foot }?
 		-- Softens the legs when the Pleek changes direction. Higher is softer, but
 		-- makes the feet lag behind.
 		control.SmoothTime = 0.1
-		control.Enabled = true
+		-- When it is off, Legs poses the leg.
+		control.Enabled = PleekConfig.UseIKControls
 
+		local footBone = control.EndEffector :: Bone
 		table.insert(feet, {
+			Control = control,
+			Bone = footBone,
+			ToAnkle = footBone.CFrame:Inverse(),
 			Target = target,
 			Rest = rest,
 			Hip = control.ChainRoot :: Bone,
 			LegLength = legLength,
-			BoneLength = getBoneLength(control.ChainRoot :: Bone, control.EndEffector :: Bone),
+			BoneLength = getBoneLength(control.ChainRoot :: Bone, footBone.Parent),
 			MaxReach = 0,
 			Pose = root.CFrame * rest,
 			Heel = 0,
 			StepFrom = CFrame.identity,
 			StepOffset = Vector3.zero,
+			StepTurn = CFrame.identity,
 			StepProgress = nil,
 		})
 	end

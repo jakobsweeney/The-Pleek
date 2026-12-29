@@ -4,7 +4,8 @@
 --[=[
 	Makes the body carry its own weight by moving the hips: they sink as a foot
 	takes the load, rise and shift over the planted foot while the other one
-	swings, and lean when the Pleek speeds up or stops.
+	swings, and lean when the Pleek speeds up or stops. Each hip joint also goes
+	forward with its own foot and drops while that foot is in the air.
 
 	Only the hips bone moves. The feet stay where Stepping puts them.
 ]=]
@@ -27,10 +28,17 @@ export type Weight = {
 	OffsetSpeed: Vector3,
 	-- The body's velocity a moment ago. The difference shows how hard it pushes.
 	SlowVelocity: Vector3,
+	-- Turn and tilt of the hips with the steps, in radians.
+	Turn: number,
+	Tilt: number,
 }
 
 -- Studs the body shifts over the planted foot.
 local SWAY = 0.3
+-- Turn when the feet are one leg length apart, and drop on the side in the air.
+local HIP_TURN = math.rad(13)
+local HIP_DROP = math.rad(5)
+local HIP_SMOOTHING = 12
 -- Lean at full push, and how much push counts as full, as a share of WalkSpeed.
 local LEAN = math.rad(8)
 local MAX_PUSH = 0.6
@@ -61,6 +69,8 @@ function Weight.Create(model: Model, root: BasePart): Weight?
 		Offset = Vector3.zero,
 		OffsetSpeed = Vector3.zero,
 		SlowVelocity = Vector3.zero,
+		Turn = 0,
+		Tilt = 0,
 	}
 end
 
@@ -71,7 +81,11 @@ function Weight.Update(weight: Weight, feet: { Targets.Foot }, rootCFrame: CFram
 	-- 0 as a foot lands, 1 while the body passes over the planted one.
 	local passing = 0
 	local side = 0
+	-- How far the right foot is in front of the left one, in leg lengths.
+	local spread = 0
 	for _, foot in feet do
+		local ahead = foot.Rest.Z - rootCFrame:PointToObjectSpace(foot.Pose.Position).Z
+		spread += math.sign(foot.Rest.X) * ahead / foot.LegLength
 		if foot.StepProgress then
 			local swing = math.sin(foot.StepProgress * math.pi)
 			passing = math.min(passing + swing, 1)
@@ -93,8 +107,13 @@ function Weight.Update(weight: Weight, feet: { Targets.Foot }, rootCFrame: CFram
 		lean = CFrame.fromAxisAngle(Vector3.yAxis:Cross(push.Unit), angle)
 	end
 
+	local follow = 1 - math.exp(-HIP_SMOOTHING * dt)
+	weight.Turn += (math.clamp(spread, -1, 1) * HIP_TURN - weight.Turn) * follow
+	weight.Tilt += (side * HIP_DROP * pace - weight.Tilt) * follow
+	local swing = CFrame.Angles(0, weight.Turn, weight.Tilt)
+
 	-- The bone's own CFrame, because the animation writes its Transform.
-	local moved = CFrame.new(weight.Rest.Position + weight.Offset) * lean * weight.Rest.Rotation
+	local moved = CFrame.new(weight.Rest.Position + weight.Offset) * lean * swing * weight.Rest.Rotation
 	weight.Hips.CFrame = weight.Parent:Inverse() * moved
 end
 
