@@ -10,6 +10,10 @@ return table.freeze({
 	-- How much the view wobbles like a camcorder in the hand. 1 is normal, 0 is off.
 	HandheldStrength = 1,
 
+	-- Studs the camera moves back during an emote, so they see themselves. 0 keeps
+	-- first person.
+	EmoteCameraDistance = 8,
+
 	-- The dive. Its key is in Configs.Actions. Speeds are in studs per second.
 	DiveSpeed = 45,
 	DiveLift = 20,

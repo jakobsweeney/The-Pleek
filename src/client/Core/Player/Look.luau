@@ -36,6 +36,8 @@ local VERTICAL_SHARE = 0.77
 local STICK_DEADZONE = 0.15
 local MAX_PITCH = math.rad(80)
 
+local isPaused = false
+
 local Look = {}
 
 --[=[
@@ -64,6 +66,13 @@ function Look.Create(yaw: number): Look
 end
 
 --[=[
+	Keeps the view where it is while something else uses the mouse, which stays locked.
+]=]
+function Look.SetPaused(paused: boolean)
+	isPaused = paused
+end
+
+--[=[
 	Call this every frame, last, because it also locks the mouse for the next one.
 ]=]
 function Look.Update(look: Look, dt: number): CFrame
@@ -74,6 +83,9 @@ function Look.Update(look: Look, dt: number): CFrame
 		if look.Stick.Magnitude > STICK_DEADZONE then
 			-- Up is positive on a stick and negative on a mouse.
 			turn += look.Stick * Vector2.new(1, -1) * STICK_SPEED * dt
+		end
+		if isPaused then
+			turn = Vector2.zero
 		end
 		look.Yaw = (look.Yaw - turn.X) % (2 * math.pi)
 		look.Pitch = math.clamp(look.Pitch - turn.Y * VERTICAL_SHARE, -MAX_PITCH, MAX_PITCH)

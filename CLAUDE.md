@@ -857,6 +857,8 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/server/Round/Revives.luau` -- sells revives; owns the only ProcessReceipt
 - `src/config/Survivor.luau` -- the dive and the slowdown of survivors
 - `src/client/Survivor/FirstPersonView.luau` -- locks survivors to first person
+- `src/config/Emotes.luau` -- the emotes on the wheel
+- `src/client/Survivor/Emotes.luau` -- plays and stops the emotes of the local player
 - `src/client/Survivor/Dive.luau` -- the dive and the slide after it
 - `src/client/Survivor/Handheld.luau` -- makes that view look filmed with a camcorder
 - `src/client/Survivor/Flinch.luau` -- lets the view react to pain and landings
@@ -880,7 +882,7 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/server/Pleek/Suppression.luau` -- the ability to be silent and dark
 - `src/client/Pleek/Movement.luau` -- heavy starts, stops and turns
 - `src/client/Core/Player/CameraSubject.luau` -- points the camera at every new character
-- `src/client/Pleek/Animations.luau` -- animations and dance key
+- `src/client/Pleek/Animations.luau` -- animations of the body
 - `src/client/Pleek/Grip.luau` -- where a carried survivor is, and the wind-up
 - `src/client/Pleek/HoldPose.luau` -- arms of a carrying Pleek seen from outside
 - `src/client/Pleek/FirstPerson/init.luau` -- the Pleek player's view
@@ -915,6 +917,7 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Doors/Prompts.luau` -- shows the prompts to survivors only
 - `src/client/Front/TestButtons.luau` -- buttons that only testers see
 - `src/client/Front/SuppressionButton.luau` -- shows the ability and its cooldown
+- `src/client/Front/EmoteWheel.luau` -- the wheel to pick an emote from
 - `src/client/Front/ReviveButton.luau` -- buy button for caught players
 - `src/client/Front/RoundHud.luau` -- role and timer text
 

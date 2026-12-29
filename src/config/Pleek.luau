@@ -2,7 +2,7 @@
 -- Pleek
 -- Tuning for the player-controlled monster.
 
-export type AnimationName = "Locomotion" | "Idle" | "Walk" | "Attack" | "Dance"
+export type AnimationName = "Locomotion" | "Idle" | "Walk" | "Attack"
 
 -- Roblox animation asset IDs. 0 means "not uploaded yet" and is skipped.
 local Animations: { [AnimationName]: number } = {
@@ -12,7 +12,6 @@ local Animations: { [AnimationName]: number } = {
 	Idle = 119846033537635,
 	Walk = 117800128410647,
 	Attack = 0,
-	Dance = 0,
 }
 
 local Pleek = {

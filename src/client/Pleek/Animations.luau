@@ -23,7 +23,6 @@ local Mathf = require(Util.Math).Mathf
 local Stepper = require(Util.Runtime).Stepper
 local PleekConfig = require(Configs.Pleek)
 local Character = require(Scene.Core.Player.Character)
-local Keybind = require(Scene.Core.Keybind)
 
 local logger = Log:ForContext("PleekAnimations")
 
@@ -55,7 +54,7 @@ local function loadTracks(animator: Animator): Tracks
 
 		local track = animator:LoadAnimation(animation)
 		track.Looped = name ~= "Attack"
-		track.Priority = if name == "Attack" or name == "Dance"
+		track.Priority = if name == "Attack"
 			then Enum.AnimationPriority.Action
 			else Enum.AnimationPriority.Movement
 		tracks[name] = track
@@ -175,7 +174,6 @@ local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart
 	end
 
 	local graph: AnimationTrack? = tracks.Locomotion
-	local dance = tracks.Dance
 	local isMoving = false
 	local smoothedSpeed = 0
 	local appliedSpeed = -1
@@ -214,9 +212,6 @@ local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart
 
 		local wasMoving = isMoving
 		isMoving = smoothedSpeed > MOVING_SPEED
-		if isMoving and dance and dance.IsPlaying then
-			dance:Stop(FADE_TIME)
-		end
 		if not graph and isMoving ~= wasMoving then
 			setLoop(if isMoving then "Walk" else "Idle")
 			appliedSpeed = -1
@@ -237,19 +232,6 @@ local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart
 			tracks.Walk:AdjustSpeed(smoothedSpeed / PleekConfig.WalkAnimationSpeed)
 		end
 	end))
-
-	maid:Add(Keybind.Bind("Dance", {
-		Start = function()
-			if not dance or isMoving then
-				return
-			end
-			if dance.IsPlaying then
-				dance:Stop(FADE_TIME)
-			else
-				dance:Play(FADE_TIME)
-			end
-		end,
-	}))
 
 	local tool = character:WaitForChild("PleekGrab", LOAD_TIMEOUT)
 	if not (tool and tool:IsA("Tool")) then
