@@ -46,6 +46,9 @@ local function getInput(controls: any): Vector3
 end
 
 local function controlPleek(humanoid: Humanoid, root: BasePart)
+	-- Only the player who controls the character can switch this off.
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+
 	local playerScripts = Players.LocalPlayer:WaitForChild("PlayerScripts")
 	local controls = (require :: any)(playerScripts:WaitForChild("PlayerModule")):GetControls()
 	if not humanoid:IsDescendantOf(Workspace) then

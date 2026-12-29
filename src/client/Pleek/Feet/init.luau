@@ -8,6 +8,7 @@
 	- Stepping decides where the feet go.
 	- Weight moves the hips and the body with the steps.
 	- Legs bends the legs to reach the targets.
+	- Footsteps plays the sounds.
 	- This module finds the Pleeks and runs all of it every frame.
 ]=]
 
@@ -19,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 local Log = require(ReplicatedStorage.Util.Debug).Log
 local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 
+local Footsteps = require("@self/Footsteps")
 local Legs = require("@self/Legs")
 local Stepping = require("@self/Stepping")
 local Targets = require("@self/Targets")
@@ -33,6 +35,7 @@ type Pleek = {
 	-- Empty while the rig's IKControls do the work.
 	Legs: { Legs.Leg },
 	Gait: Stepping.Gait,
+	Footsteps: Footsteps.Footsteps,
 	Weight: Weight.Weight?,
 	Params: RaycastParams,
 }
@@ -79,6 +82,7 @@ local function createPleek(model: Model): Pleek?
 		Feet = feet,
 		Legs = legs,
 		Gait = Stepping.CreateGait(),
+		Footsteps = Footsteps.Create(root),
 		Weight = Weight.Create(model, root),
 		Params = params,
 	}
@@ -89,6 +93,7 @@ local function removePleek(model: Model)
 	if pleek then
 		pleeks[model] = nil
 		Targets.Destroy(pleek.Feet)
+		Footsteps.Destroy(pleek.Footsteps)
 		if pleek.Weight then
 			Weight.Destroy(pleek.Weight)
 		end
@@ -104,6 +109,7 @@ local function updatePleek(pleek: Pleek, dt: number)
 	-- planted feet shake.
 	local bodyMove = velocity * dt
 	Stepping.Update(pleek.Gait, pleek.Feet, root.CFrame + bodyMove, velocity, floorY, pleek.Params, dt)
+	Footsteps.Update(pleek.Footsteps, pleek.Feet, velocity)
 	for _, foot in pleek.Feet do
 		local heel = CFrame.fromAxisAngle(root.CFrame.RightVector, -foot.Heel)
 		foot.Target.WorldCFrame = CFrame.new(foot.Pose.Position - bodyMove) * heel * foot.Pose.Rotation

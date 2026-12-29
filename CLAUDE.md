@@ -860,6 +860,9 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/Feet/Stepping.luau` -- decides when and where feet step
 - `src/client/Pleek/Feet/Weight.luau` -- moves the hips with the steps
 - `src/client/Pleek/Feet/Legs.luau` -- works out the hip, knee and ankle angles
+- `src/client/Pleek/Feet/Footsteps.luau` -- step sounds, silences Roblox's own
+- `src/client/Pleek/Voice.luau` -- body loops and occasional calls
+- `src/client/Pleek/SoundFolders.luau` -- finds the Sound objects in Content
 - `src/client/Front/RoundHud.luau` -- role and timer text
 
 Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
@@ -868,6 +871,10 @@ spawns as the Pleek, so movement can be tested alone.
 The place file must provide:
 
 - the model at `ServerStorage.Content.Prefabs.Characters.Pleek`
+- footstep `Sound`s in folders under `ReplicatedStorage.Content.Sounds.Pleek`; each
+  step plays one from every folder (`StepThud`, `StepWet`)
+- body `Sound`s in `ReplicatedStorage.Content.Sounds.PleekVoice`, in the folders
+  `Loops` and `Calls`
 - parts tagged `SurvivorSpawn` and `PleekSpawn` in the map
 - normal `SpawnLocation`s in the lobby, for caught players and late joiners
 

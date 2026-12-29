@@ -28,8 +28,8 @@ local Pleek = {
 
 	-- Studs per second. Survivors run at 16. The Pleek starts the round at
 	-- WalkSpeed and reaches MaxSpeed when it ends.
-	WalkSpeed = 10,
-	MaxSpeed = 20,
+	WalkSpeed = 12,
+	MaxSpeed = 23,
 	-- Seconds to reach full speed and to come to a stop. Higher feels heavier.
 	StartTime = 1.1,
 	StopTime = 0.7,
