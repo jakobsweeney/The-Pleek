@@ -89,8 +89,9 @@ function Targets.Create(model: Model, root: BasePart): { Foot }?
 		target.Parent = Workspace.Terrain
 
 		control.Target = target
-		-- The steps are already smooth; smoothing them twice makes the feet lag.
-		control.SmoothTime = 0
+		-- Softens the legs when the Pleek changes direction. Higher is softer, but
+		-- makes the feet lag behind.
+		control.SmoothTime = 0.1
 		control.Enabled = true
 
 		table.insert(feet, {
