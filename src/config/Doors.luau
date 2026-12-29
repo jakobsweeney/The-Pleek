@@ -20,17 +20,17 @@ return table.freeze({
 	StaysLitTag = "StaysLit",
 
 	-- Seconds it takes to move.
-	ShutTime = 4,
-	OpenTime = 4,
+	ShutTime = 2.5,
+	OpenTime = 3,
 	-- Seconds it stays shut, and then has to stay open.
-	ShutLength = 10,
+	ShutLength = 6,
 	CooldownLength = 15,
 	-- Studs of an open door that still show in the doorway.
 	OpenHeight = 0.6,
 
 	-- Studs from a button, or from the middle of a door without buttons.
 	ButtonDistance = 7,
-	UseDistance = 10,
+	UseDistance = 15,
 
 	-- Of the parts called "Light".
 	ReadyColor = Color3.fromRGB(70, 255, 110),
