@@ -40,6 +40,8 @@ type Leg = {
 	Ground: Vector3?,
 	Normal: Vector3,
 	Lift: number,
+	-- Extra toe-down angle during a swing, in radians.
+	Roll: number,
 
 	-- Where the current step began, and how far into the swing it did.
 	StepFrom: Vector3,
@@ -61,6 +63,8 @@ type Body = {
 	IsMoving: boolean,
 	Legs: { Leg },
 	Params: RaycastParams,
+	-- false while the camera is too far away to animate the legs.
+	IsActive: boolean,
 }
 
 local TAG = "Pleek"
@@ -74,8 +78,9 @@ local VELOCITY_SMOOTHING = 14
 -- Studs per second. Two limits, so it cannot flicker between the states.
 local START_SPEED = 1
 local STOP_SPEED = 0.5
+-- The walking values below are measured from Pleek_Walk_60_v2 in Blender.
 -- Part of the cycle each foot spends on the ground, walking and at MaxSpeed.
-local WALK_GROUNDED_SHARE = 0.52
+local WALK_GROUNDED_SHARE = 0.5
 local RUN_GROUNDED_SHARE = 0.42
 -- Shortest and longest stride, as a share of the one at WalkSpeed.
 local MIN_STRIDE_SHARE = 0.35
@@ -84,6 +89,13 @@ local MAX_STRIDE_SHARE = 1.25
 local MAX_STRETCH = 0.96
 -- Share of that a foot may be away sideways or lengthways.
 local MAX_SIDE_REACH = 0.8
+-- Above 1 holds a swinging foot back at first, then brings it through quickly.
+local SWING_TRAVEL_BIAS = 1.35
+-- Extra toe-down angle after lift-off, and the part of the swing it lasts.
+local TOE_DROP = math.rad(16)
+local TOE_DROP_SHARE = 0.65
+-- How far a swinging foot moves outwards, per stud it is lifted.
+local SWING_OUT_PER_LIFT = 0.2
 -- How much a foot tilts along with its leg. 0 keeps it flat.
 local FOOT_FOLLOW = 0.5
 -- Extra reach for a foot that is only just lifting off behind the body.
@@ -180,6 +192,7 @@ local function createBody(model: Model): Body?
 			Ground = nil,
 			Normal = Vector3.yAxis,
 			Lift = 0,
+			Roll = 0,
 			StepFrom = Vector3.zero,
 			SwingStart = nil,
 			SettleProgress = nil,
@@ -212,6 +225,7 @@ local function createBody(model: Model): Body?
 		IsMoving = false,
 		Legs = legs,
 		Params = params,
+		IsActive = true,
 	}
 end
 
@@ -239,8 +253,9 @@ end
 local function getGait(legLength: number, speed: number): (number, number)
 	local pace = math.sqrt(speed / PleekConfig.WalkSpeed)
 	local strideShare = math.clamp(pace, MIN_STRIDE_SHARE, MAX_STRIDE_SHARE)
+	-- Clamped, so very slow or very fast movement stays between the two gaits.
 	local groundedShare = Mathf.Map(
-		speed,
+		math.clamp(speed, PleekConfig.WalkSpeed, PleekConfig.MaxSpeed),
 		PleekConfig.WalkSpeed,
 		PleekConfig.MaxSpeed,
 		WALK_GROUNDED_SHARE,
@@ -283,7 +298,8 @@ local function updateHips(body: Body, speed: number, groundY: number, legLength:
 	body.Hips.CFrame = parentWorld:Inverse() * lowered
 end
 
--- Takes one leg through its walking cycle. Returns how high the foot is lifted.
+-- Takes one leg through its walking cycle. Returns how high the foot is lifted
+-- and how far its toes point down.
 local function updateWalkingLeg(
 	body: Body,
 	leg: Leg,
@@ -291,7 +307,7 @@ local function updateWalkingLeg(
 	velocity: Vector3,
 	groundY: number,
 	dt: number
-): number
+): (number, number)
 	local speed = velocity.Magnitude
 	local cycleLength, groundedShare = getGait(leg.Length, speed)
 	local swingShare = 1 - groundedShare
@@ -309,7 +325,7 @@ local function updateWalkingLeg(
 			local dragged = home + flatOffset.Unit * limit
 			leg.Ground = Vector3.new(dragged.X, ground.Y, dragged.Z)
 		end
-		return 0
+		return 0, 0
 	end
 
 	local swing = phase / swingShare
@@ -326,9 +342,13 @@ local function updateWalkingLeg(
 
 	local start = leg.SwingStart :: number
 	local progress = math.clamp((swing - start) / math.max(1 - start, EPSILON), 0, 1)
-	leg.Ground = leg.StepFrom:Lerp(landing :: Vector3, smoothstep(progress))
+	local travel = smoothstep(progress ^ SWING_TRAVEL_BIAS)
+	leg.Ground = leg.StepFrom:Lerp(landing :: Vector3, travel)
 	leg.Normal = leg.Normal:Lerp(normal, 1 - math.exp(-SMOOTHING * dt)).Unit
-	return stepArc(progress) * leg.Length * PleekConfig.StepHeight
+
+	local lift = stepArc(progress) * leg.Length * PleekConfig.StepHeight
+	local roll = math.sin(math.min(progress / TOE_DROP_SHARE, 1) * math.pi) * TOE_DROP
+	return lift, roll
 end
 
 -- Brings a foot back under a standing body, one foot at a time.
@@ -384,9 +404,35 @@ local function placeTarget(body: Body, leg: Leg, position: Vector3, footRotation
 	local swing = offset - right * offset:Dot(right)
 	local pitch = CFrame.identity
 	if swing.Magnitude > EPSILON and swing.Y < 0 then
-		pitch = CFrame.identity:Lerp(CFrame.fromRotationBetweenVectors(-Vector3.yAxis, swing.Unit), FOOT_FOLLOW)
+		pitch = CFrame.new():Lerp(CFrame.fromRotationBetweenVectors(-Vector3.yAxis, swing.Unit), FOOT_FOLLOW)
+
 	end
-	leg.Target.WorldCFrame = CFrame.new(thigh + offset) * pitch * footRotation
+	local roll = CFrame.fromAxisAngle(right, -leg.Roll)
+	leg.Target.WorldCFrame = CFrame.new(thigh + offset) * roll * pitch * footRotation
+end
+
+-- Gives the legs and hips back to the rig. Without this a Pleek that walks out
+-- of range keeps reaching for the spot where its feet were last placed.
+local function suspendBody(body: Body)
+	if not body.IsActive then
+		return
+	end
+
+	body.IsActive = false
+	body.IsMoving = false
+	body.Velocity = Vector3.zero
+	body.HipsDrop = 0
+	body.Hips.CFrame = body.HipsRest
+	for _, leg in body.Legs do
+		leg.Control.Enabled = false
+		leg.Control.Target = nil
+		leg.Ground = nil
+		leg.Normal = Vector3.yAxis
+		leg.Lift = 0
+		leg.Roll = 0
+		leg.SwingStart = nil
+		leg.SettleProgress = nil
+	end
 end
 
 local function removeBody(model: Model)
@@ -396,6 +442,8 @@ local function removeBody(model: Model)
 	end
 
 	bodies[model] = nil
+	-- The model may live on without the tag, so leave its rig as it was.
+	suspendBody(body)
 	for _, leg in body.Legs do
 		leg.Target:Destroy()
 	end
@@ -436,16 +484,19 @@ local function updateBody(body: Body, dt: number)
 
 	updateHips(body, velocity.Magnitude, groundY, averageLength, bodyMove, dt)
 
+	-- Read after updateHips, which moves the bones these depend on.
+	local rests: { CFrame } = {}
 	local center = Vector3.zero
-	for _, leg in body.Legs do
-		center += getRestWorld(leg.EndEffector).Position / #body.Legs
+	for index, leg in body.Legs do
+		rests[index] = getRestWorld(leg.EndEffector)
+		center += rests[index].Position / #body.Legs
 	end
 	local right = root.CFrame.RightVector
 
-	for _, leg in body.Legs do
+	for index, leg in body.Legs do
 		-- The feet belong under the unanimated body. Measured from the animated
 		-- one, they would sink into the floor whenever it crouches or leans.
-		local rest = getRestWorld(leg.EndEffector)
+		local rest = rests[index]
 		local foot = rest.Position + Vector3.new(0, body.HipsDrop, 0) + bodyMove
 		local sideways = (rest.Position - center):Dot(right)
 		foot -= right * sideways * (1 - PleekConfig.StanceWidth)
@@ -457,21 +508,23 @@ local function updateBody(body: Body, dt: number)
 			leg.SettleProgress = nil
 		end
 
-		local lift = 0
+		local lift, roll = 0, 0
 		if not isGrounded then
 			-- In the air the legs hang from the body.
 			leg.SwingStart = nil
 			leg.SettleProgress = nil
 			leg.Ground = home + ((leg.Ground :: Vector3) - home) * math.exp(-SMOOTHING * dt)
 		elseif body.IsMoving then
-			lift = updateWalkingLeg(body, leg, home, velocity, groundY, dt)
+			lift, roll = updateWalkingLeg(body, leg, home, velocity, groundY, dt)
 		else
 			lift = updateStandingLeg(body, leg, home, groundY, dt)
 		end
 		leg.Lift = Mathf.Smooth(leg.Lift, lift, LIFT_SMOOTHING, dt)
+		leg.Roll = Mathf.Smooth(leg.Roll, roll, LIFT_SMOOTHING, dt)
 
 		local height = Vector3.new(0, foot.Y - groundY + leg.Lift, 0)
-		local position = (leg.Ground :: Vector3) + height - bodyMove
+		local outwards = right * (math.sign(sideways) * leg.Lift * SWING_OUT_PER_LIFT)
+		local position = (leg.Ground :: Vector3) + height + outwards - bodyMove
 		local tilt = CFrame.fromRotationBetweenVectors(Vector3.yAxis, leg.Normal)
 		placeTarget(body, leg, position, tilt * rest.Rotation)
 
@@ -490,7 +543,8 @@ local function onPleekAdded(instance: Instance)
 
 	-- The bones can arrive a moment after the model.
 	for _ = 1, FIND_ATTEMPTS do
-		if not instance:IsDescendantOf(Workspace) then
+		-- The tag can be removed, or another call can finish, while this waits.
+		if bodies[instance] or not instance:IsDescendantOf(Workspace) or not CollectionService:HasTag(instance, TAG) then
 			return
 		end
 
@@ -537,7 +591,10 @@ RunService.PreAnimation:Connect(function(dt: number)
 		if not (model:IsDescendantOf(Workspace) and body.Root:IsDescendantOf(model)) then
 			removeBody(model)
 		elseif (body.Root.Position - cameraPosition).Magnitude < MAX_CAMERA_DISTANCE then
+			body.IsActive = true
 			updateBody(body, dt)
+		else
+			suspendBody(body)
 		end
 	end
 end)

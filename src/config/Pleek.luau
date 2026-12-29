@@ -45,15 +45,16 @@ local Pleek = {
 
 	-- Procedural legs, measured in leg lengths.
 	-- Distance covered by one full cycle (a step with each foot) at WalkSpeed.
-	-- Much longer needs a higher MaxCrouch, or the feet cannot reach.
-	StrideLength = 2,
+	-- Raise it if the legs move too fast. Much longer needs a higher MaxCrouch,
+	-- or the feet cannot reach.
+	StrideLength = 1.2,
 	-- How far the body may sink to let the feet reach. Lower it if the arms
 	-- touch the ground.
 	MaxCrouch = 0.06,
 	-- Distance between the feet. 1 = as wide as the rig stands, 0 = in one line.
-	StanceWidth = 0.6,
+	StanceWidth = 0.9,
 	-- How high a foot lifts during a step.
-	StepHeight = 0.2,
+	StepHeight = 0.17,
 	-- How far above or below the body a foot may find ground.
 	FootReach = 0.4,
 	HipsBone = "Hips",
