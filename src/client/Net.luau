@@ -17,7 +17,7 @@ local RunService = game:GetService("RunService")
 
 local SerdesFunctions = {}
 local BASE_EVENT_NAME = "BLINK"
-local SCHEMA_SIGNATURE = "045b14b652de579c"
+local SCHEMA_SIGNATURE = "0e1d92c5ebbd462d"
 local REMOTE_NAMES = table.freeze({ Reliable = BASE_EVENT_NAME .. "_RELIABLE_REMOTE", Unreliable = BASE_EVENT_NAME .. "_UNRELIABLE_REMOTE" })
 local SendSize = 64
 local SendOffset = 0
@@ -529,40 +529,16 @@ local MAX_EVENTS_PER_PACKET = 64
 local MAX_INSTANCES_PER_PACKET = 256
 local SerdesEvent = "?"
 local SerdesThread: thread?
-Queue.Reliable[0] = table.create(256)
-EventNames.Reliable[0] = "PlaySound"
-Queue.Reliable[1] = table.create(256)
-EventNames.Reliable[1] = "RunTween"
 Queue.Reliable[2] = table.create(256)
-EventNames.Reliable[2] = "QueueTween"
+EventNames.Reliable[2] = "PlaySound"
 Queue.Reliable[3] = table.create(256)
-EventNames.Reliable[3] = "PauseTween"
+EventNames.Reliable[3] = "RunTween"
 Queue.Reliable[4] = table.create(256)
-EventNames.Reliable[4] = "StopTween"
-Events.Reliable[5] = {}
+EventNames.Reliable[4] = "QueueTween"
 Queue.Reliable[5] = table.create(256)
-EventNames.Reliable[5] = "LudoStarted"
-Events.Reliable[6] = {}
+EventNames.Reliable[5] = "PauseTween"
 Queue.Reliable[6] = table.create(256)
-EventNames.Reliable[6] = "LudoEnded"
-Events.Reliable[7] = {}
-Queue.Reliable[7] = table.create(256)
-EventNames.Reliable[7] = "PlayerDisconnected"
-Events.Reliable[8] = {}
-Queue.Reliable[8] = table.create(256)
-EventNames.Reliable[8] = "CubeRolling"
-Events.Reliable[10] = {}
-Queue.Reliable[10] = table.create(256)
-EventNames.Reliable[10] = "RollCubeResult"
-Events.Reliable[11] = {}
-Queue.Reliable[11] = table.create(256)
-EventNames.Reliable[11] = "ShowPhrase"
-Events.Reliable[13] = {}
-Queue.Reliable[13] = table.create(256)
-EventNames.Reliable[13] = "PawnMoved"
-Events.Reliable[14] = {}
-Queue.Reliable[14] = table.create(256)
-EventNames.Reliable[14] = "PlayerTakePlace"
+EventNames.Reliable[6] = "StopTween"
 export type Sound_PlaySoundData = { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }
 export type Tween_EasingStyle = ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic")
 export type Tween_EasingDirection = ("In" | "Out" | "InOut")
@@ -570,14 +546,22 @@ export type Tween_TweenInfoData = { Time: number, EasingStyle: ("Linear" | "Sine
 export type Tween_PropertyTable = {[string]: any}
 export type Tween_InstanceData = { Instance: Instance? }
 export type Tween_RunTweenData = { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }
-export type Ludo_Color = ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown")
-export type Ludo_Controller = { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string }
-export type Ludo_Seat = { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }
-export type Ludo_LudoInit = { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }
-export type Ludo_PlayerWinPlace = { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }
-export type Ludo_PhraseId = ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown")
-export type Ludo_PhraseVariable = { Key: string, Value: string }
-export type Ludo_PhraseData = { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }
+function SerdesFunctions.Pleek_WriteEVENT_Suppress(Value: boolean): ()
+	-- Allocate BLOCK: 2 bytes
+	local BLOCK_START = Allocate(2)
+	local BITFIELD_1_0
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 0)
+	BITFIELD_1_0 = 0
+	if Value then BITFIELD_1_0 += 0x01 end
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
+end
+
+function SerdesFunctions.Pleek_WriteEVENT_TestRage(Value: nil): ()
+	-- Allocate BLOCK: 1 bytes
+	local BLOCK_START = Allocate(1)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 1)
+end
+
 function SerdesFunctions.Sound_ReadEVENT_PlaySound(): ({ Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? })
 	-- Read BLOCK: 1 bytes
 	local BLOCK_START = Read(1)
@@ -801,402 +785,6 @@ function SerdesFunctions.Tween_ReadEVENT_StopTween(): ({ Instance: Instance? })
 	return Value
 end
 
-function SerdesFunctions.Ludo_ReadEVENT_LudoStarted(): ({ Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number })
-	-- Read BLOCK: 5 bytes
-	local BLOCK_START = Read(5)
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Board = false, Seats = false, Seed = false} :: any
-	RecieveInstanceCursor += 1
-	Value.Board = RecieveInstances[RecieveInstanceCursor]
-	if typeof(Value.Board) ~= "Instance" then
-		if Value.Board ~= nil then error(`Expected an Instance, got {typeof(Value.Board)} instead.`) end
-		MissingInstance = true
-	end
-	do
-		-- START ARRAY
-		local LengthOffset = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Length = LengthOffset + 1
-		if not (Length <= 8) then error(`Expected "Length" to be smaller than or equal to 8, got {Length} instead.`) end
-		if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Value.Seats" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-		Value.Seats = table.create(Length) :: {any}
-			-- Read BLOCK: 1 bytes
-		local ARRAY_START_1 = Read(1 * Length)
-		local BITFIELD_2_0
-		for Slot_1 = 1, Length do
-			local Item_1 = {Color = false, Controller = false} :: any
-			do
-				Item_1.Color = true :: any
-				-- Read 1
-				local OPERATION_OFFSET_0 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				BITFIELD_2_0 = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_0)
-				local Index = bit32.extract(BITFIELD_2_0, 0, 3)
-				if Index == 0 then
-					Item_1.Color = "Red"
-				elseif Index == 1 then
-					Item_1.Color = "Green"
-				elseif Index == 2 then
-					Item_1.Color = "Blue"
-				elseif Index == 3 then
-					Item_1.Color = "Yellow"
-				elseif Index == 4 then
-					Item_1.Color = "Magenta"
-				elseif Index == 5 then
-					Item_1.Color = "Orange"
-				elseif Index == 6 then
-					Item_1.Color = "Cyan"
-				elseif Index == 7 then
-					Item_1.Color = "Brown"
-				else
-					error(`Unexpected enum: {Index}`)
-				end
-			end
-			do
-				local Tag = bit32.extract(BITFIELD_2_0, 3, 1)
-				Item_1.Controller = true :: any
-				if Tag == 0 then
-					Item_1.Controller = {Target = false} :: any
-					RecieveInstanceCursor += 1
-					Item_1.Controller.Target = RecieveInstances[RecieveInstanceCursor]
-					if typeof(Item_1.Controller.Target) ~= "Instance" then
-						if Item_1.Controller.Target ~= nil then error(`Expected an Instance, got {typeof(Item_1.Controller.Target)} instead.`) end
-						MissingInstance = true
-					elseif not (Item_1.Controller.Target :: Instance):IsA("Player") then
-						error(`Expected an Instance of type "Player", got "{Item_1.Controller.Target.ClassName}" instead.`)
-					end
-					Item_1.Controller.Kind = "Player"
-				elseif Tag == 1 then
-					Item_1.Controller = {Name = false} :: any
-					do
-						local Length = ReadVarLength()
-						if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Item_1.Controller.Name" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-						Item_1.Controller.Name = buffer.readstring(RecieveBuffer, Read(Length), Length)
-					end
-					Item_1.Controller.Kind = "Bot"
-				else
-					error(`Unexpected variant: {Tag}`)
-				end
-			end
-			Value.Seats[Slot_1] = Item_1
-		end
-		-- END ARRAY
-	end
-	Value.Seed = buffer.readu32(RecieveBuffer, BLOCK_START + 1)
-	if MissingInstance == true then
-		MissingInstance = false
-		error(MISSING_SIGNAL, 0)
-	end
-	return Value
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_LudoEnded(): (nil)
-	local RecieveBuffer = RecieveBuffer
-	return nil
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_PlayerDisconnected(): ({ Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") })
-	-- Read BLOCK: 1 bytes
-	local BLOCK_START = Read(1)
-	local BITFIELD_1_0
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Color = false} :: any
-	do
-		Value.Color = true :: any
-		BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Index = bit32.extract(BITFIELD_1_0, 0, 3)
-		if Index == 0 then
-			Value.Color = "Red"
-		elseif Index == 1 then
-			Value.Color = "Green"
-		elseif Index == 2 then
-			Value.Color = "Blue"
-		elseif Index == 3 then
-			Value.Color = "Yellow"
-		elseif Index == 4 then
-			Value.Color = "Magenta"
-		elseif Index == 5 then
-			Value.Color = "Orange"
-		elseif Index == 6 then
-			Value.Color = "Cyan"
-		elseif Index == 7 then
-			Value.Color = "Brown"
-		else
-			error(`Unexpected enum: {Index}`)
-		end
-	end
-	return Value
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_CubeRolling(): ({ Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } })
-	-- Read BLOCK: 1 bytes
-	local BLOCK_START = Read(1)
-	local BITFIELD_1_0
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Color = false, Controller = false} :: any
-	do
-		Value.Color = true :: any
-		BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Index = bit32.extract(BITFIELD_1_0, 0, 3)
-		if Index == 0 then
-			Value.Color = "Red"
-		elseif Index == 1 then
-			Value.Color = "Green"
-		elseif Index == 2 then
-			Value.Color = "Blue"
-		elseif Index == 3 then
-			Value.Color = "Yellow"
-		elseif Index == 4 then
-			Value.Color = "Magenta"
-		elseif Index == 5 then
-			Value.Color = "Orange"
-		elseif Index == 6 then
-			Value.Color = "Cyan"
-		elseif Index == 7 then
-			Value.Color = "Brown"
-		else
-			error(`Unexpected enum: {Index}`)
-		end
-	end
-	do
-		local Tag = bit32.extract(BITFIELD_1_0, 3, 1)
-		Value.Controller = true :: any
-		if Tag == 0 then
-			Value.Controller = {Target = false} :: any
-			RecieveInstanceCursor += 1
-			Value.Controller.Target = RecieveInstances[RecieveInstanceCursor]
-			if typeof(Value.Controller.Target) ~= "Instance" then
-				if Value.Controller.Target ~= nil then error(`Expected an Instance, got {typeof(Value.Controller.Target)} instead.`) end
-				MissingInstance = true
-			elseif not (Value.Controller.Target :: Instance):IsA("Player") then
-				error(`Expected an Instance of type "Player", got "{Value.Controller.Target.ClassName}" instead.`)
-			end
-			Value.Controller.Kind = "Player"
-		elseif Tag == 1 then
-			Value.Controller = {Name = false} :: any
-			do
-				local Length = ReadVarLength()
-				if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Value.Controller.Name" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-				Value.Controller.Name = buffer.readstring(RecieveBuffer, Read(Length), Length)
-			end
-			Value.Controller.Kind = "Bot"
-		else
-			error(`Unexpected variant: {Tag}`)
-		end
-	end
-	if MissingInstance == true then
-		MissingInstance = false
-		error(MISSING_SIGNAL, 0)
-	end
-	return Value
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_RollCube(Value: nil): ()
-	-- Allocate BLOCK: 1 bytes
-	local BLOCK_START = Allocate(1)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 9)
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_RollCubeResult(): (number)
-	-- Read BLOCK: 1 bytes
-	local BLOCK_START = Read(1)
-	local RecieveBuffer = RecieveBuffer
-	local Value = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-	return Value
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_ShowPhrase(): ({ Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } })
-	-- Read BLOCK: 2 bytes
-	local BLOCK_START = Read(2)
-	local BITFIELD_1_0
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Phrase = false, Vars = false} :: any
-	do
-		Value.Phrase = true :: any
-		BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Index = bit32.extract(BITFIELD_1_0, 0, 4)
-		if Index == 0 then
-			Value.Phrase = "PlayerTurn"
-		elseif Index == 1 then
-			Value.Phrase = "YourTurn"
-		elseif Index == 2 then
-			Value.Phrase = "RolledSix"
-		elseif Index == 3 then
-			Value.Phrase = "Captured"
-		elseif Index == 4 then
-			Value.Phrase = "Deployed"
-		elseif Index == 5 then
-			Value.Phrase = "ScoredHome"
-		elseif Index == 6 then
-			Value.Phrase = "ThreeSixes"
-		elseif Index == 7 then
-			Value.Phrase = "NoMoves"
-		elseif Index == 8 then
-			Value.Phrase = "WinGame"
-		elseif Index == 9 then
-			Value.Phrase = "StartingCountdown"
-		else
-			error(`Unexpected enum: {Index}`)
-		end
-	end
-	do
-		-- START ARRAY
-		local Length = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
-		if not (Length <= 4) then error(`Expected "Length" to be smaller than or equal to 4, got {Length} instead.`) end
-		if Length * 4 > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Value.Vars" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-		Value.Vars = table.create(Length) :: {any}
-			-- Read BLOCK: 2 bytes
-		local ARRAY_START_1 = Read(2 * Length)
-		for Slot_1 = 1, Length do
-			local Item_1 = {Key = false, Value = false} :: any
-			do
-				-- Read 1
-				local OPERATION_OFFSET_0 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				local LengthOffset = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_0)
-				local Length = LengthOffset + 1
-				if Length > 16 then error(`Expected length of "Item_1.Key" to be smaller than or equal to 16, got {Length} instead.`) end
-				if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Item_1.Key" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-				Item_1.Key = buffer.readstring(RecieveBuffer, Read(Length), Length)
-			end
-			do
-				-- Read 1
-				local OPERATION_OFFSET_1 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				local LengthOffset = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_1)
-				local Length = LengthOffset + 1
-				if Length > 32 then error(`Expected length of "Item_1.Value" to be smaller than or equal to 32, got {Length} instead.`) end
-				if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Item_1.Value" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-				Item_1.Value = buffer.readstring(RecieveBuffer, Read(Length), Length)
-			end
-			Value.Vars[Slot_1] = Item_1
-		end
-		-- END ARRAY
-	end
-	return Value
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_MovePawn(Value: number): ()
-	-- Allocate BLOCK: 2 bytes
-	local BLOCK_START = Allocate(2)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 12)
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value)
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_PawnMoved(): ({ Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number })
-	-- Read BLOCK: 3 bytes
-	local BLOCK_START = Read(3)
-	local BITFIELD_1_0
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Color = false, PawnIndex = false, Roll = false} :: any
-	do
-		Value.Color = true :: any
-		BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Index = bit32.extract(BITFIELD_1_0, 0, 3)
-		if Index == 0 then
-			Value.Color = "Red"
-		elseif Index == 1 then
-			Value.Color = "Green"
-		elseif Index == 2 then
-			Value.Color = "Blue"
-		elseif Index == 3 then
-			Value.Color = "Yellow"
-		elseif Index == 4 then
-			Value.Color = "Magenta"
-		elseif Index == 5 then
-			Value.Color = "Orange"
-		elseif Index == 6 then
-			Value.Color = "Cyan"
-		elseif Index == 7 then
-			Value.Color = "Brown"
-		else
-			error(`Unexpected enum: {Index}`)
-		end
-	end
-	do
-		local Checked = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
-		if not (Checked >= 1) then error(`Expected "Value.PawnIndex" to be larger than or equal to 1, got {Checked} instead.`) end
-		if not (Checked <= 4) then error(`Expected "Value.PawnIndex" to be smaller than or equal to 4, got {Checked} instead.`) end
-		Value.PawnIndex = Checked
-	end
-	do
-		local Checked = buffer.readu8(RecieveBuffer, BLOCK_START + 2)
-		if not (Checked >= 1) then error(`Expected "Value.Roll" to be larger than or equal to 1, got {Checked} instead.`) end
-		if not (Checked <= 6) then error(`Expected "Value.Roll" to be smaller than or equal to 6, got {Checked} instead.`) end
-		Value.Roll = Checked
-	end
-	return Value
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_PlayerTakePlace(): ({ Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number })
-	-- Read BLOCK: 2 bytes
-	local BLOCK_START = Read(2)
-	local BITFIELD_1_0
-	local RecieveBuffer = RecieveBuffer
-	local Value = {Seat = false, PlaceNumber = false} :: any
-	Value.Seat = {Color = false, Controller = false} :: any
-	do
-		Value.Seat.Color = true :: any
-		BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-		local Index = bit32.extract(BITFIELD_1_0, 0, 3)
-		if Index == 0 then
-			Value.Seat.Color = "Red"
-		elseif Index == 1 then
-			Value.Seat.Color = "Green"
-		elseif Index == 2 then
-			Value.Seat.Color = "Blue"
-		elseif Index == 3 then
-			Value.Seat.Color = "Yellow"
-		elseif Index == 4 then
-			Value.Seat.Color = "Magenta"
-		elseif Index == 5 then
-			Value.Seat.Color = "Orange"
-		elseif Index == 6 then
-			Value.Seat.Color = "Cyan"
-		elseif Index == 7 then
-			Value.Seat.Color = "Brown"
-		else
-			error(`Unexpected enum: {Index}`)
-		end
-	end
-	do
-		local Tag = bit32.extract(BITFIELD_1_0, 3, 1)
-		Value.Seat.Controller = true :: any
-		if Tag == 0 then
-			Value.Seat.Controller = {Target = false} :: any
-			RecieveInstanceCursor += 1
-			Value.Seat.Controller.Target = RecieveInstances[RecieveInstanceCursor]
-			if typeof(Value.Seat.Controller.Target) ~= "Instance" then
-				if Value.Seat.Controller.Target ~= nil then error(`Expected an Instance, got {typeof(Value.Seat.Controller.Target)} instead.`) end
-				MissingInstance = true
-			elseif not (Value.Seat.Controller.Target :: Instance):IsA("Player") then
-				error(`Expected an Instance of type "Player", got "{Value.Seat.Controller.Target.ClassName}" instead.`)
-			end
-			Value.Seat.Controller.Kind = "Player"
-		elseif Tag == 1 then
-			Value.Seat.Controller = {Name = false} :: any
-			do
-				local Length = ReadVarLength()
-				if Length > buffer.len(RecieveBuffer) - RecieveCursor then error(`Expected "Value.Seat.Controller.Name" to fit in the {buffer.len(RecieveBuffer) - RecieveCursor} bytes left in the packet, got a length of {Length} instead.`) end
-				Value.Seat.Controller.Name = buffer.readstring(RecieveBuffer, Read(Length), Length)
-			end
-			Value.Seat.Controller.Kind = "Bot"
-		else
-			error(`Unexpected variant: {Tag}`)
-		end
-	end
-	do
-		local Checked = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
-		if not (Checked >= 1) then error(`Expected "Value.PlaceNumber" to be larger than or equal to 1, got {Checked} instead.`) end
-		if not (Checked <= 8) then error(`Expected "Value.PlaceNumber" to be smaller than or equal to 8, got {Checked} instead.`) end
-		Value.PlaceNumber = Checked
-	end
-	if MissingInstance == true then
-		MissingInstance = false
-		error(MISSING_SIGNAL, 0)
-	end
-	return Value
-end
-
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local NOOP_RETURNING = function() return NOOP end
@@ -1207,6 +795,14 @@ if not RunService:IsRunning() then
 		SetPacketDropHandler = NOOP,
 		SetListenerErrorHandler = NOOP,
 		Remotes = REMOTE_NAMES,
+	Pleek = {
+		Suppress = {
+			Fire = NOOP
+		},
+		TestRage = {
+			Fire = NOOP
+		},
+	},
 	Sound = {
 		PlaySound = {
 			On = NOOP_RETURNING
@@ -1223,38 +819,6 @@ if not RunService:IsRunning() then
 			On = NOOP_RETURNING
 		},
 		StopTween = {
-			On = NOOP_RETURNING
-		},
-	},
-	Ludo = {
-		LudoStarted = {
-			On = NOOP_RETURNING
-		},
-		LudoEnded = {
-			On = NOOP_RETURNING
-		},
-		PlayerDisconnected = {
-			On = NOOP_RETURNING
-		},
-		CubeRolling = {
-			On = NOOP_RETURNING
-		},
-		RollCube = {
-			Fire = NOOP
-		},
-		RollCubeResult = {
-			On = NOOP_RETURNING
-		},
-		ShowPhrase = {
-			On = NOOP_RETURNING
-		},
-		MovePawn = {
-			Fire = NOOP
-		},
-		PawnMoved = {
-			On = NOOP_RETURNING
-		},
-		PlayerTakePlace = {
 			On = NOOP_RETURNING
 		},
 	},
@@ -1502,217 +1066,83 @@ local function DecodeReliable(): ()
 	local Index = buffer.readu8(RecieveBuffer, RecieveCursor)
 	RecieveCursor += 1
 	Decoding = Index
-	if Index < 6 then
-		if Index == 0 then
-			local Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? } = SerdesFunctions.Sound_ReadEVENT_PlaySound()
-			local BOUND_LISTENER = Events.Reliable[0] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				SerdesEvent = "PlaySound"
-				Decoding = -2 - Index
-				BOUND_LISTENER(Value)
-			else
-				if #Queue.Reliable[0] < 256 then
-					table.insert(Queue.Reliable[0], table.pack(Value))
-					if #Queue.Reliable[0] == 256 then
-						warn("[BlinkBlox]: \"PlaySound\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 1 then
-			local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_RunTween()
-			local BOUND_LISTENER = Events.Reliable[1] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				SerdesEvent = "RunTween"
-				Decoding = -2 - Index
-				BOUND_LISTENER(Value)
-			else
-				if #Queue.Reliable[1] < 256 then
-					table.insert(Queue.Reliable[1], table.pack(Value))
-					if #Queue.Reliable[1] == 256 then
-						warn("[BlinkBlox]: \"RunTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 2 then
-			local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_QueueTween()
-			local BOUND_LISTENER = Events.Reliable[2] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				SerdesEvent = "QueueTween"
-				Decoding = -2 - Index
-				BOUND_LISTENER(Value)
-			else
-				if #Queue.Reliable[2] < 256 then
-					table.insert(Queue.Reliable[2], table.pack(Value))
-					if #Queue.Reliable[2] == 256 then
-						warn("[BlinkBlox]: \"QueueTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 3 then
-			local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_PauseTween()
-			local BOUND_LISTENER = Events.Reliable[3] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				SerdesEvent = "PauseTween"
-				Decoding = -2 - Index
-				BOUND_LISTENER(Value)
-			else
-				if #Queue.Reliable[3] < 256 then
-					table.insert(Queue.Reliable[3], table.pack(Value))
-					if #Queue.Reliable[3] == 256 then
-						warn("[BlinkBlox]: \"PauseTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 4 then
-			local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_StopTween()
-			local BOUND_LISTENER = Events.Reliable[4] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				SerdesEvent = "StopTween"
-				Decoding = -2 - Index
-				BOUND_LISTENER(Value)
-			else
-				if #Queue.Reliable[4] < 256 then
-					table.insert(Queue.Reliable[4], table.pack(Value))
-					if #Queue.Reliable[4] == 256 then
-						warn("[BlinkBlox]: \"StopTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 5 then
-			local Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number } = SerdesFunctions.Ludo_ReadEVENT_LudoStarted()
-			if #Events.Reliable[5] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[5] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[5], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[5] < 256 then
-					table.insert(Queue.Reliable[5], table.pack(Value))
-					if #Queue.Reliable[5] == 256 then
-						warn("[BlinkBlox]: \"LudoStarted\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
+	if Index == 2 then
+		local Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? } = SerdesFunctions.Sound_ReadEVENT_PlaySound()
+		local BOUND_LISTENER = Events.Reliable[2] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "PlaySound"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
 		else
-			error("[BlinkBlox]: Unknown event index.")
+			if #Queue.Reliable[2] < 256 then
+				table.insert(Queue.Reliable[2], table.pack(Value))
+				if #Queue.Reliable[2] == 256 then
+					warn("[BlinkBlox]: \"PlaySound\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
+		end
+	elseif Index == 3 then
+		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_RunTween()
+		local BOUND_LISTENER = Events.Reliable[3] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "RunTween"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
+		else
+			if #Queue.Reliable[3] < 256 then
+				table.insert(Queue.Reliable[3], table.pack(Value))
+				if #Queue.Reliable[3] == 256 then
+					warn("[BlinkBlox]: \"RunTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
+		end
+	elseif Index == 4 then
+		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_QueueTween()
+		local BOUND_LISTENER = Events.Reliable[4] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "QueueTween"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
+		else
+			if #Queue.Reliable[4] < 256 then
+				table.insert(Queue.Reliable[4], table.pack(Value))
+				if #Queue.Reliable[4] == 256 then
+					warn("[BlinkBlox]: \"QueueTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
+		end
+	elseif Index == 5 then
+		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_PauseTween()
+		local BOUND_LISTENER = Events.Reliable[5] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "PauseTween"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
+		else
+			if #Queue.Reliable[5] < 256 then
+				table.insert(Queue.Reliable[5], table.pack(Value))
+				if #Queue.Reliable[5] == 256 then
+					warn("[BlinkBlox]: \"PauseTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
+		end
+	elseif Index == 6 then
+		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_StopTween()
+		local BOUND_LISTENER = Events.Reliable[6] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "StopTween"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
+		else
+			if #Queue.Reliable[6] < 256 then
+				table.insert(Queue.Reliable[6], table.pack(Value))
+				if #Queue.Reliable[6] == 256 then
+					warn("[BlinkBlox]: \"StopTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
 		end
 	else
-		if Index == 6 then
-			local Value: nil = SerdesFunctions.Ludo_ReadEVENT_LudoEnded()
-			if #Events.Reliable[6] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[6] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[6], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[6] < 256 then
-					table.insert(Queue.Reliable[6], table.pack(Value))
-					if #Queue.Reliable[6] == 256 then
-						warn("[BlinkBlox]: \"LudoEnded\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 7 then
-			local Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") } = SerdesFunctions.Ludo_ReadEVENT_PlayerDisconnected()
-			if #Events.Reliable[7] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[7] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[7], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[7] < 256 then
-					table.insert(Queue.Reliable[7], table.pack(Value))
-					if #Queue.Reliable[7] == 256 then
-						warn("[BlinkBlox]: \"PlayerDisconnected\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 8 then
-			local Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } = SerdesFunctions.Ludo_ReadEVENT_CubeRolling()
-			if #Events.Reliable[8] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[8] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[8], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[8] < 256 then
-					table.insert(Queue.Reliable[8], table.pack(Value))
-					if #Queue.Reliable[8] == 256 then
-						warn("[BlinkBlox]: \"CubeRolling\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 10 then
-			local Value: number = SerdesFunctions.Ludo_ReadEVENT_RollCubeResult()
-			if #Events.Reliable[10] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[10] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[10], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[10] < 256 then
-					table.insert(Queue.Reliable[10], table.pack(Value))
-					if #Queue.Reliable[10] == 256 then
-						warn("[BlinkBlox]: \"RollCubeResult\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 11 then
-			local Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } } = SerdesFunctions.Ludo_ReadEVENT_ShowPhrase()
-			if #Events.Reliable[11] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[11] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[11], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[11] < 256 then
-					table.insert(Queue.Reliable[11], table.pack(Value))
-					if #Queue.Reliable[11] == 256 then
-						warn("[BlinkBlox]: \"ShowPhrase\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 13 then
-			local Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number } = SerdesFunctions.Ludo_ReadEVENT_PawnMoved()
-			if #Events.Reliable[13] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[13] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[13], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[13] < 256 then
-					table.insert(Queue.Reliable[13], table.pack(Value))
-					if #Queue.Reliable[13] == 256 then
-						warn("[BlinkBlox]: \"PawnMoved\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		elseif Index == 14 then
-			local Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number } = SerdesFunctions.Ludo_ReadEVENT_PlayerTakePlace()
-			if #Events.Reliable[14] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[14] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[14], Listener) == nil then continue end
-					Spawn(Listener, Value)
-				end
-			else
-				if #Queue.Reliable[14] < 256 then
-					table.insert(Queue.Reliable[14], table.pack(Value))
-					if #Queue.Reliable[14] == 256 then
-						warn("[BlinkBlox]: \"PlayerTakePlace\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-					end
-				end
-			end
-		else
-			error("[BlinkBlox]: Unknown event index.")
-		end
+		error("[BlinkBlox]: Unknown event index.")
 	end
 end
 local function DecodeUnreliable(Size: number): ()
@@ -1792,51 +1222,27 @@ Returns.SetDecodeErrorHandler = SetDecodeErrorHandler
 Returns.SetPacketDropHandler = SetPacketDropHandler
 Returns.SetListenerErrorHandler = SetListenerErrorHandler
 Returns.Remotes = REMOTE_NAMES
-Returns.Sound = {
-	PlaySound = {
-		On = function(Listener: (Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }) -> ()): () -> ()
-			if Events.Reliable[0] ~= nil then
-				warn("[BlinkBlox]: \"PlaySound\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
-			end
-			Events.Reliable[0] = Listener
-			local Pending = Queue.Reliable[0]
-			Queue.Reliable[0] = {}
-			for _, Arguments in Pending do
-				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
-				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
-			end
-			return function (): ()
-				if Events.Reliable[0] == Listener then
-					Events.Reliable[0] = nil
-				end
-			end
+Returns.Pleek = {
+	Suppress = {
+		Fire = function(Value: boolean): ()
+			Begin()
+			SerdesFunctions.Pleek_WriteEVENT_Suppress(Value)
+			Commit()
+		end
+	},
+	TestRage = {
+		Fire = function(Value: nil): ()
+			Begin()
+			SerdesFunctions.Pleek_WriteEVENT_TestRage(Value)
+			Commit()
 		end
 	},
 }
-Returns.Tween = {
-	RunTween = {
-		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
-			if Events.Reliable[1] ~= nil then
-				warn("[BlinkBlox]: \"RunTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
-			end
-			Events.Reliable[1] = Listener
-			local Pending = Queue.Reliable[1]
-			Queue.Reliable[1] = {}
-			for _, Arguments in Pending do
-				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
-				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
-			end
-			return function (): ()
-				if Events.Reliable[1] == Listener then
-					Events.Reliable[1] = nil
-				end
-			end
-		end
-	},
-	QueueTween = {
-		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
+Returns.Sound = {
+	PlaySound = {
+		On = function(Listener: (Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }) -> ()): () -> ()
 			if Events.Reliable[2] ~= nil then
-				warn("[BlinkBlox]: \"QueueTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"PlaySound\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[2] = Listener
 			local Pending = Queue.Reliable[2]
@@ -1852,10 +1258,12 @@ Returns.Tween = {
 			end
 		end
 	},
-	PauseTween = {
-		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+}
+Returns.Tween = {
+	RunTween = {
+		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
 			if Events.Reliable[3] ~= nil then
-				warn("[BlinkBlox]: \"PauseTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"RunTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[3] = Listener
 			local Pending = Queue.Reliable[3]
@@ -1871,10 +1279,10 @@ Returns.Tween = {
 			end
 		end
 	},
-	StopTween = {
-		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+	QueueTween = {
+		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
 			if Events.Reliable[4] ~= nil then
-				warn("[BlinkBlox]: \"StopTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"QueueTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[4] = Listener
 			local Pending = Queue.Reliable[4]
@@ -1890,186 +1298,40 @@ Returns.Tween = {
 			end
 		end
 	},
-}
-Returns.Ludo = {
-	LudoStarted = {
-		On = function(Listener: (Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[5])
-			table.insert(Listeners, Listener)
-			Events.Reliable[5] = Listeners
+	PauseTween = {
+		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+			if Events.Reliable[5] ~= nil then
+				warn("[BlinkBlox]: \"PauseTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[5] = Listener
 			local Pending = Queue.Reliable[5]
 			Queue.Reliable[5] = {}
 			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
 			end
 			return function (): ()
-				local Index = table.find(Events.Reliable[5], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[5])
-					table.remove(Listeners, Index)
-					Events.Reliable[5] = Listeners
-					ListenerEpoch += 1
+				if Events.Reliable[5] == Listener then
+					Events.Reliable[5] = nil
 				end
 			end
 		end
 	},
-	LudoEnded = {
-		On = function(Listener: (Value: nil) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[6])
-			table.insert(Listeners, Listener)
-			Events.Reliable[6] = Listeners
+	StopTween = {
+		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+			if Events.Reliable[6] ~= nil then
+				warn("[BlinkBlox]: \"StopTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[6] = Listener
 			local Pending = Queue.Reliable[6]
 			Queue.Reliable[6] = {}
 			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
 			end
 			return function (): ()
-				local Index = table.find(Events.Reliable[6], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[6])
-					table.remove(Listeners, Index)
-					Events.Reliable[6] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	PlayerDisconnected = {
-		On = function(Listener: (Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[7])
-			table.insert(Listeners, Listener)
-			Events.Reliable[7] = Listeners
-			local Pending = Queue.Reliable[7]
-			Queue.Reliable[7] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[7], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[7])
-					table.remove(Listeners, Index)
-					Events.Reliable[7] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	CubeRolling = {
-		On = function(Listener: (Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[8])
-			table.insert(Listeners, Listener)
-			Events.Reliable[8] = Listeners
-			local Pending = Queue.Reliable[8]
-			Queue.Reliable[8] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[8], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[8])
-					table.remove(Listeners, Index)
-					Events.Reliable[8] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	RollCube = {
-		Fire = function(Value: nil): ()
-			Begin()
-			SerdesFunctions.Ludo_WriteEVENT_RollCube(Value)
-			Commit()
-		end
-	},
-	RollCubeResult = {
-		On = function(Listener: (Value: number) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[10])
-			table.insert(Listeners, Listener)
-			Events.Reliable[10] = Listeners
-			local Pending = Queue.Reliable[10]
-			Queue.Reliable[10] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[10], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[10])
-					table.remove(Listeners, Index)
-					Events.Reliable[10] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	ShowPhrase = {
-		On = function(Listener: (Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[11])
-			table.insert(Listeners, Listener)
-			Events.Reliable[11] = Listeners
-			local Pending = Queue.Reliable[11]
-			Queue.Reliable[11] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[11], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[11])
-					table.remove(Listeners, Index)
-					Events.Reliable[11] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	MovePawn = {
-		Fire = function(Value: number): ()
-			Begin()
-			SerdesFunctions.Ludo_WriteEVENT_MovePawn(Value)
-			Commit()
-		end
-	},
-	PawnMoved = {
-		On = function(Listener: (Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[13])
-			table.insert(Listeners, Listener)
-			Events.Reliable[13] = Listeners
-			local Pending = Queue.Reliable[13]
-			Queue.Reliable[13] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[13], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[13])
-					table.remove(Listeners, Index)
-					Events.Reliable[13] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	PlayerTakePlace = {
-		On = function(Listener: (Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[14])
-			table.insert(Listeners, Listener)
-			Events.Reliable[14] = Listeners
-			local Pending = Queue.Reliable[14]
-			Queue.Reliable[14] = {}
-			for _, Arguments in Pending do
-				Spawn(Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[14], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[14])
-					table.remove(Listeners, Index)
-					Events.Reliable[14] = Listeners
-					ListenerEpoch += 1
+				if Events.Reliable[6] == Listener then
+					Events.Reliable[6] = nil
 				end
 			end
 		end

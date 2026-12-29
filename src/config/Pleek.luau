@@ -26,13 +26,29 @@ local Pleek = {
 	-- Collision box that has to fit through doors and corridors.
 	RootSize = Vector3.new(3, 3, 3),
 
-	-- Studs per second. Survivors run at 16. The Pleek starts the round at
-	-- WalkSpeed and reaches MaxSpeed when it ends.
+	-- Studs per second. Survivors run at SurvivorSpeed in Configs.Round. The Pleek
+	-- starts the round at StartSpeed and reaches MaxSpeed just before it is enraged,
+	-- slowly at first and then faster and faster. EnragedSpeed is for the last
+	-- seconds; how many is RageLength in Configs.Round.
+	StartSpeed = 25,
+	MaxSpeed = 32,
+	EnragedSpeed = 40,
+	-- How uneven that speeding up is. Near 0 it is steady, higher leaves more of it
+	-- for the end.
+	SpeedCurve = 3,
+	-- Not a real speed limit: the pace the legs count as walking. Above it they
+	-- change to running, up to RunSpeed.
 	WalkSpeed = 12,
-	MaxSpeed = 23,
+	RunSpeed = 26,
 	-- Seconds to reach full speed and to come to a stop. Higher feels heavier.
 	StartTime = 1.1,
 	StopTime = 0.7,
+
+	-- The player who controls the Pleek sees through its eyes, with its hands in
+	-- view. false gives the normal camera, for looking at the Pleek itself.
+	FirstPerson = true,
+	-- How much that view shows, in degrees from top to bottom. Roblox uses 70.
+	FieldOfView = 85,
 
 	-- Name of the graph parameter that blends from idle to walk.
 	SpeedParameter = "Velocity",
@@ -63,13 +79,45 @@ local Pleek = {
 	-- they choose which way the knees and ankles bend by themselves.
 	UseIKControls = false,
 
-	AttackDamage = 50,
-	AttackRange = 9,
-	-- Seconds between the click and the hit landing.
-	AttackWindup = 0.35,
-	AttackCooldown = 1.2,
+	-- Grabbing. Range in studs, times in seconds.
+	GrabRange = 14,
 	-- 1 = only straight ahead, 0 = the whole front half.
-	AttackMinFacing = 0.3,
+	GrabMinFacing = 0.3,
+	-- Between the click and the hands closing.
+	GrabWindup = 0.25,
+	-- How long it takes to pull a survivor into the hands.
+	PullInTime = 0.18,
+	GrabCooldown = 1.2,
+	-- How long the shield lasts after getting up from a throw or slipping free.
+	ShieldTime = 5,
+	-- A survivor who is not thrown by then slips free.
+	MaxHoldTime = 8,
+	-- Where a survivor is held, in studs from the Pleek's chest.
+	HoldOffset = Vector3.new(0, -1.6, -4.9),
+
+	-- Throwing. Speeds in studs per second. A quick click throws at the lowest
+	-- speed, holding the button for ThrowChargeTime at the highest.
+	ThrowChargeTime = 1,
+	-- From letting go of the button to letting go of the survivor.
+	ThrowReleaseTime = 0.2,
+	ThrowMinSpeed = 45,
+	ThrowMaxSpeed = 110,
+	-- Degrees upwards.
+	ThrowLift = 12,
+	-- How many throws it takes to kill, for normal throws and for charged ones.
+	-- Damage from throws does not heal, or slow Pleeks would need one more.
+	ThrowsToKill = 3,
+	ChargedThrowsToKill = 2,
+	-- The wind-up that counts as charged, from 0 to 1. A little below full, because
+	-- the timing over the internet is never exact.
+	ChargedFrom = 0.9,
+
+	-- Suppression: silent, dark and with the lights of the map off while the key is
+	-- held. It ends by itself after SuppressionMaxTime or when the Pleek attacks; then
+	-- the cooldown starts. Times in seconds.
+	SuppressionMaxTime = 15,
+	SuppressionCooldown = 20,
+	SuppressionFadeTime = 0.5,
 
 	Animations = table.freeze(Animations),
 }

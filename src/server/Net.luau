@@ -19,7 +19,7 @@ local RunService = game:GetService("RunService")
 
 local SerdesFunctions = {}
 local BASE_EVENT_NAME = "BLINK"
-local SCHEMA_SIGNATURE = "045b14b652de579c"
+local SCHEMA_SIGNATURE = "0e1d92c5ebbd462d"
 local REMOTE_NAMES = table.freeze({ Reliable = BASE_EVENT_NAME .. "_RELIABLE_REMOTE", Unreliable = BASE_EVENT_NAME .. "_UNRELIABLE_REMOTE" })
 local SendSize = 64
 local SendOffset = 0
@@ -526,14 +526,13 @@ local MissingInstance = false
 --> What an event's reader raises to refuse its event; see CloseDecode.
 local MISSING_SIGNAL = table.freeze({})
 local MISSING_INSTANCE = "An Instance it carried did not arrive: it is not streamed in or not replicated to this side, or it was destroyed before the packet came. Only this event was dropped."
-local RATE_TEMPLATE = table.freeze({} :: {number})
+local RATE_TEMPLATE = table.freeze({20, 0, 0, 0, 2, 0, 0, 0} :: {number})
 local SerdesEvent = "?"
 local SerdesThread: thread?
-Events.Reliable[9] = {}
-Queue.Reliable[9] = table.create(256)
-EventNames.Reliable[9] = "RollCube"
-Queue.Reliable[12] = table.create(256)
-EventNames.Reliable[12] = "MovePawn"
+Queue.Reliable[0] = table.create(256)
+EventNames.Reliable[0] = "Suppress"
+Queue.Reliable[1] = table.create(256)
+EventNames.Reliable[1] = "TestRage"
 export type Sound_PlaySoundData = { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }
 export type Tween_EasingStyle = ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic")
 export type Tween_EasingDirection = ("In" | "Out" | "InOut")
@@ -541,19 +540,26 @@ export type Tween_TweenInfoData = { Time: number, EasingStyle: ("Linear" | "Sine
 export type Tween_PropertyTable = {[string]: any}
 export type Tween_InstanceData = { Instance: Instance? }
 export type Tween_RunTweenData = { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }
-export type Ludo_Color = ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown")
-export type Ludo_Controller = { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string }
-export type Ludo_Seat = { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }
-export type Ludo_LudoInit = { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }
-export type Ludo_PlayerWinPlace = { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }
-export type Ludo_PhraseId = ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown")
-export type Ludo_PhraseVariable = { Key: string, Value: string }
-export type Ludo_PhraseData = { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }
+function SerdesFunctions.Pleek_ReadEVENT_Suppress(): (boolean)
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local BITFIELD_1_0
+	local RecieveBuffer = RecieveBuffer
+	BITFIELD_1_0 = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	local Value = bit32.btest(BITFIELD_1_0, 0x01)
+	return Value
+end
+
+function SerdesFunctions.Pleek_ReadEVENT_TestRage(): (nil)
+	local RecieveBuffer = RecieveBuffer
+	return nil
+end
+
 function SerdesFunctions.Sound_WriteEVENT_PlaySound(Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }): ()
 	-- Allocate BLOCK: 2 bytes
 	local BLOCK_START = Allocate(2)
 	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 0)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 2)
 	table.insert(SendInstances, Value.Parent or Null)
 	do
 		local Length = #Value.Channel
@@ -583,7 +589,7 @@ function SerdesFunctions.Tween_WriteEVENT_RunTween(Value: { Instance: Instance?,
 	-- Allocate BLOCK: 16 bytes
 	local BLOCK_START = Allocate(16)
 	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 1)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 3)
 	table.insert(SendInstances, Value.Instance or Null)
 	buffer.writef32(SendBuffer, BLOCK_START + 1, Value.Info.Time)
 	BITFIELD_1_0 = 0
@@ -643,7 +649,7 @@ function SerdesFunctions.Tween_WriteEVENT_QueueTween(Value: { Instance: Instance
 	-- Allocate BLOCK: 16 bytes
 	local BLOCK_START = Allocate(16)
 	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 4)
 	table.insert(SendInstances, Value.Instance or Null)
 	buffer.writef32(SendBuffer, BLOCK_START + 1, Value.Info.Time)
 	BITFIELD_1_0 = 0
@@ -702,311 +708,15 @@ end
 function SerdesFunctions.Tween_WriteEVENT_PauseTween(Value: { Instance: Instance? }): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 3)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 5)
 	table.insert(SendInstances, Value.Instance or Null)
 end
 
 function SerdesFunctions.Tween_WriteEVENT_StopTween(Value: { Instance: Instance? }): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 4)
-	table.insert(SendInstances, Value.Instance or Null)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_LudoStarted(Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }): ()
-	-- Allocate BLOCK: 6 bytes
-	local BLOCK_START = Allocate(6)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 5)
-	table.insert(SendInstances, Value.Board or Null)
-	do
-		-- START ARRAY
-		if not (#Value.Seats >= 1) then error(`Expected "#Value.Seats" to be larger than or equal to 1, got {#Value.Seats} instead.`) end
-		if not (#Value.Seats <= 8) then error(`Expected "#Value.Seats" to be smaller than or equal to 8, got {#Value.Seats} instead.`) end
-		local LengthOffset = #Value.Seats - 1
-		buffer.writeu8(SendBuffer, BLOCK_START + 1, LengthOffset)
-			-- Allocate BLOCK: 1 bytes
-		local ARRAY_START_1 = Allocate(1 * #Value.Seats)
-		local BITFIELD_2_0_OFFSET
-		local BITFIELD_2_0
-		for Index = 1, #Value.Seats do
-			local Item_1 = Value.Seats[Index]
-			do
-				-- Allocate 1
-				local OPERATION_OFFSET_0 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				BITFIELD_2_0 = 0
-				BITFIELD_2_0_OFFSET = OPERATION_OFFSET_0
-				if Item_1.Color == "Red" then
-				elseif Item_1.Color == "Green" then
-					BITFIELD_2_0 += 1
-				elseif Item_1.Color == "Blue" then
-					BITFIELD_2_0 += 2
-				elseif Item_1.Color == "Yellow" then
-					BITFIELD_2_0 += 3
-				elseif Item_1.Color == "Magenta" then
-					BITFIELD_2_0 += 4
-				elseif Item_1.Color == "Orange" then
-					BITFIELD_2_0 += 5
-				elseif Item_1.Color == "Cyan" then
-					BITFIELD_2_0 += 6
-				elseif Item_1.Color == "Brown" then
-					BITFIELD_2_0 += 7
-				else
-					error(`Unexpected enum: {Item_1.Color}, expected one of "Red" or "Green" or "Blue" or "Yellow" or "Magenta" or "Orange" or "Cyan" or "Brown".`)
-				end
-			end
-			if Item_1.Controller.Kind == "Player" then
-				table.insert(SendInstances, Item_1.Controller.Target or Null)
-			elseif Item_1.Controller.Kind == "Bot" then
-				BITFIELD_2_0 += 8
-				do
-					local Length = #Item_1.Controller.Name
-					if not (Length <= 65535) then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
-					WriteVarLength(Length)
-					Allocate(Length)
-					buffer.writestring(SendBuffer, SendOffset, Item_1.Controller.Name, Length)
-				end
-			else
-				error(`Unexpected variant: {Item_1.Controller.Kind}`)
-			end
-			buffer.writeu8(SendBuffer, BITFIELD_2_0_OFFSET, BITFIELD_2_0)
-		end
-		-- END ARRAY
-	end
-	buffer.writeu32(SendBuffer, BLOCK_START + 2, Value.Seed)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_LudoEnded(Value: nil): ()
-	-- Allocate BLOCK: 1 bytes
-	local BLOCK_START = Allocate(1)
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 6)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_PlayerDisconnected(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }): ()
-	-- Allocate BLOCK: 2 bytes
-	local BLOCK_START = Allocate(2)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 7)
-	BITFIELD_1_0 = 0
-	if Value.Color == "Red" then
-	elseif Value.Color == "Green" then
-		BITFIELD_1_0 += 1
-	elseif Value.Color == "Blue" then
-		BITFIELD_1_0 += 2
-	elseif Value.Color == "Yellow" then
-		BITFIELD_1_0 += 3
-	elseif Value.Color == "Magenta" then
-		BITFIELD_1_0 += 4
-	elseif Value.Color == "Orange" then
-		BITFIELD_1_0 += 5
-	elseif Value.Color == "Cyan" then
-		BITFIELD_1_0 += 6
-	elseif Value.Color == "Brown" then
-		BITFIELD_1_0 += 7
-	else
-		error(`Unexpected enum: {Value.Color}, expected one of "Red" or "Green" or "Blue" or "Yellow" or "Magenta" or "Orange" or "Cyan" or "Brown".`)
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_CubeRolling(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }): ()
-	-- Allocate BLOCK: 2 bytes
-	local BLOCK_START = Allocate(2)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 8)
-	BITFIELD_1_0 = 0
-	if Value.Color == "Red" then
-	elseif Value.Color == "Green" then
-		BITFIELD_1_0 += 1
-	elseif Value.Color == "Blue" then
-		BITFIELD_1_0 += 2
-	elseif Value.Color == "Yellow" then
-		BITFIELD_1_0 += 3
-	elseif Value.Color == "Magenta" then
-		BITFIELD_1_0 += 4
-	elseif Value.Color == "Orange" then
-		BITFIELD_1_0 += 5
-	elseif Value.Color == "Cyan" then
-		BITFIELD_1_0 += 6
-	elseif Value.Color == "Brown" then
-		BITFIELD_1_0 += 7
-	else
-		error(`Unexpected enum: {Value.Color}, expected one of "Red" or "Green" or "Blue" or "Yellow" or "Magenta" or "Orange" or "Cyan" or "Brown".`)
-	end
-	if Value.Controller.Kind == "Player" then
-		table.insert(SendInstances, Value.Controller.Target or Null)
-	elseif Value.Controller.Kind == "Bot" then
-		BITFIELD_1_0 += 8
-		do
-			local Length = #Value.Controller.Name
-			if not (Length <= 65535) then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
-			WriteVarLength(Length)
-			Allocate(Length)
-			buffer.writestring(SendBuffer, SendOffset, Value.Controller.Name, Length)
-		end
-	else
-		error(`Unexpected variant: {Value.Controller.Kind}`)
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_RollCube(): (nil)
-	local RecieveBuffer = RecieveBuffer
-	return nil
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_RollCubeResult(Value: number): ()
-	-- Allocate BLOCK: 2 bytes
-	local BLOCK_START = Allocate(2)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 10)
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_ShowPhrase(Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }): ()
-	-- Allocate BLOCK: 3 bytes
-	local BLOCK_START = Allocate(3)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 11)
-	BITFIELD_1_0 = 0
-	if Value.Phrase == "PlayerTurn" then
-	elseif Value.Phrase == "YourTurn" then
-		BITFIELD_1_0 += 1
-	elseif Value.Phrase == "RolledSix" then
-		BITFIELD_1_0 += 2
-	elseif Value.Phrase == "Captured" then
-		BITFIELD_1_0 += 3
-	elseif Value.Phrase == "Deployed" then
-		BITFIELD_1_0 += 4
-	elseif Value.Phrase == "ScoredHome" then
-		BITFIELD_1_0 += 5
-	elseif Value.Phrase == "ThreeSixes" then
-		BITFIELD_1_0 += 6
-	elseif Value.Phrase == "NoMoves" then
-		BITFIELD_1_0 += 7
-	elseif Value.Phrase == "WinGame" then
-		BITFIELD_1_0 += 8
-	elseif Value.Phrase == "StartingCountdown" then
-		BITFIELD_1_0 += 9
-	else
-		error(`Unexpected enum: {Value.Phrase}, expected one of "PlayerTurn" or "YourTurn" or "RolledSix" or "Captured" or "Deployed" or "ScoredHome" or "ThreeSixes" or "NoMoves" or "WinGame" or "StartingCountdown".`)
-	end
-	do
-		-- START ARRAY
-		if not (#Value.Vars <= 4) then error(`Expected "#Value.Vars" to be smaller than or equal to 4, got {#Value.Vars} instead.`) end
-		buffer.writeu8(SendBuffer, BLOCK_START + 2, #Value.Vars)
-			-- Allocate BLOCK: 2 bytes
-		local ARRAY_START_1 = Allocate(2 * #Value.Vars)
-		for Index = 1, #Value.Vars do
-			local Item_1 = Value.Vars[Index]
-			do
-				local Length = #Item_1.Key
-				if not (Length >= 1) then error(`Expected "Length" to be larger than or equal to 1, got {Length} instead.`) end
-				if not (Length <= 16) then error(`Expected "Length" to be smaller than or equal to 16, got {Length} instead.`) end
-				local LengthOffset = Length - 1
-				-- Allocate 1
-				local OPERATION_OFFSET_0 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				buffer.writeu8(SendBuffer, OPERATION_OFFSET_0, LengthOffset)
-				Allocate(Length)
-				buffer.writestring(SendBuffer, SendOffset, Item_1.Key, Length)
-			end
-			do
-				local Length = #Item_1.Value
-				if not (Length >= 1) then error(`Expected "Length" to be larger than or equal to 1, got {Length} instead.`) end
-				if not (Length <= 32) then error(`Expected "Length" to be smaller than or equal to 32, got {Length} instead.`) end
-				local LengthOffset = Length - 1
-				-- Allocate 1
-				local OPERATION_OFFSET_1 = ARRAY_START_1
-				ARRAY_START_1 += 1
-				buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, LengthOffset)
-				Allocate(Length)
-				buffer.writestring(SendBuffer, SendOffset, Item_1.Value, Length)
-			end
-		end
-		-- END ARRAY
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
-end
-
-function SerdesFunctions.Ludo_ReadEVENT_MovePawn(): (number)
-	-- Read BLOCK: 1 bytes
-	local BLOCK_START = Read(1)
-	local RecieveBuffer = RecieveBuffer
-	local Value = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
-	if not (Value >= 1) then error(`Expected "Value" to be larger than or equal to 1, got {Value} instead.`) end
-	if not (Value <= 4) then error(`Expected "Value" to be smaller than or equal to 4, got {Value} instead.`) end
-	return Value
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_PawnMoved(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }): ()
-	-- Allocate BLOCK: 4 bytes
-	local BLOCK_START = Allocate(4)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 13)
-	BITFIELD_1_0 = 0
-	if Value.Color == "Red" then
-	elseif Value.Color == "Green" then
-		BITFIELD_1_0 += 1
-	elseif Value.Color == "Blue" then
-		BITFIELD_1_0 += 2
-	elseif Value.Color == "Yellow" then
-		BITFIELD_1_0 += 3
-	elseif Value.Color == "Magenta" then
-		BITFIELD_1_0 += 4
-	elseif Value.Color == "Orange" then
-		BITFIELD_1_0 += 5
-	elseif Value.Color == "Cyan" then
-		BITFIELD_1_0 += 6
-	elseif Value.Color == "Brown" then
-		BITFIELD_1_0 += 7
-	else
-		error(`Unexpected enum: {Value.Color}, expected one of "Red" or "Green" or "Blue" or "Yellow" or "Magenta" or "Orange" or "Cyan" or "Brown".`)
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 2, Value.PawnIndex)
-	buffer.writeu8(SendBuffer, BLOCK_START + 3, Value.Roll)
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
-end
-
-function SerdesFunctions.Ludo_WriteEVENT_PlayerTakePlace(Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }): ()
-	-- Allocate BLOCK: 3 bytes
-	local BLOCK_START = Allocate(3)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 14)
-	BITFIELD_1_0 = 0
-	if Value.Seat.Color == "Red" then
-	elseif Value.Seat.Color == "Green" then
-		BITFIELD_1_0 += 1
-	elseif Value.Seat.Color == "Blue" then
-		BITFIELD_1_0 += 2
-	elseif Value.Seat.Color == "Yellow" then
-		BITFIELD_1_0 += 3
-	elseif Value.Seat.Color == "Magenta" then
-		BITFIELD_1_0 += 4
-	elseif Value.Seat.Color == "Orange" then
-		BITFIELD_1_0 += 5
-	elseif Value.Seat.Color == "Cyan" then
-		BITFIELD_1_0 += 6
-	elseif Value.Seat.Color == "Brown" then
-		BITFIELD_1_0 += 7
-	else
-		error(`Unexpected enum: {Value.Seat.Color}, expected one of "Red" or "Green" or "Blue" or "Yellow" or "Magenta" or "Orange" or "Cyan" or "Brown".`)
-	end
-	if Value.Seat.Controller.Kind == "Player" then
-		table.insert(SendInstances, Value.Seat.Controller.Target or Null)
-	elseif Value.Seat.Controller.Kind == "Bot" then
-		BITFIELD_1_0 += 8
-		do
-			local Length = #Value.Seat.Controller.Name
-			if not (Length <= 65535) then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
-			WriteVarLength(Length)
-			Allocate(Length)
-			buffer.writestring(SendBuffer, SendOffset, Value.Seat.Controller.Name, Length)
-		end
-	else
-		error(`Unexpected variant: {Value.Seat.Controller.Kind}`)
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 2, Value.PlaceNumber)
-	buffer.writeu8(SendBuffer, BLOCK_START + 1, BITFIELD_1_0)
+	table.insert(SendInstances, Value.Instance or Null)
 end
 
 if not RunService:IsRunning() then
@@ -1019,6 +729,14 @@ if not RunService:IsRunning() then
 		SetPacketDropHandler = NOOP,
 		SetListenerErrorHandler = NOOP,
 		Remotes = REMOTE_NAMES,
+	Pleek = {
+		Suppress = {
+			On = NOOP_RETURNING
+		},
+		TestRage = {
+			On = NOOP_RETURNING
+		},
+	},
 	Sound = {
 		PlaySound = {
 			Fire = NOOP,
@@ -1047,62 +765,6 @@ if not RunService:IsRunning() then
 			FireExcept = NOOP
 		},
 		StopTween = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-	},
-	Ludo = {
-		LudoStarted = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		LudoEnded = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		PlayerDisconnected = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		CubeRolling = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		RollCube = {
-			On = NOOP_RETURNING
-		},
-		RollCubeResult = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		ShowPhrase = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		MovePawn = {
-			On = NOOP_RETURNING
-		},
-		PawnMoved = {
-			Fire = NOOP,
-			FireAll = NOOP,
-			FireList = NOOP,
-			FireExcept = NOOP
-		},
-		PlayerTakePlace = {
 			Fire = NOOP,
 			FireAll = NOOP,
 			FireList = NOOP,
@@ -1850,27 +1512,32 @@ local function DecodeReliable(Player: Player, Size: number): ()
 		local Index = buffer.readu8(RecieveBuffer, RecieveCursor)
 		RecieveCursor += 1
 		Decoding = Index
-		if Index == 9 then
-			local Value: nil = SerdesFunctions.Ludo_ReadEVENT_RollCube()
-			if #Events.Reliable[9] > 0 then
-				local Epoch = ListenerEpoch
-				for _, Listener in Events.Reliable[9] do
-					if ListenerEpoch ~= Epoch and table.find(Events.Reliable[9], Listener) == nil then continue end
-					Spawn(RunListener, "RollCube", Listener, Player, Value)
-				end
-			else
-				if #Queue.Reliable[9] < 256 then
-					table.insert(Queue.Reliable[9], table.pack(Player, Value))
+		if Index == 0 then
+			local Value: boolean = SerdesFunctions.Pleek_ReadEVENT_Suppress()
+			if RateAccept(Player, 1, 10, 20, "Suppress") == true then
+				local BOUND_LISTENER = Events.Reliable[0] :: ((...any) -> ())?
+				if BOUND_LISTENER ~= nil then
+					SerdesEvent = "Suppress"
+					Decoding = -2 - Index
+					BOUND_LISTENER(Player, Value)
+				else
+					if #Queue.Reliable[0] < 256 then
+						table.insert(Queue.Reliable[0], table.pack(Player, Value))
+					end
 				end
 			end
-		elseif Index == 12 then
-			local Value: number = SerdesFunctions.Ludo_ReadEVENT_MovePawn()
-			local BOUND_LISTENER = Events.Reliable[12] :: ((...any) -> ())?
-			if BOUND_LISTENER ~= nil then
-				Spawn(RunListener, "MovePawn", BOUND_LISTENER, Player, Value)
-			else
-				if #Queue.Reliable[12] < 256 then
-					table.insert(Queue.Reliable[12], table.pack(Player, Value))
+		elseif Index == 1 then
+			local Value: nil = SerdesFunctions.Pleek_ReadEVENT_TestRage()
+			if RateAccept(Player, 5, 2, 2, "TestRage") == true then
+				local BOUND_LISTENER = Events.Reliable[1] :: ((...any) -> ())?
+				if BOUND_LISTENER ~= nil then
+					SerdesEvent = "TestRage"
+					Decoding = -2 - Index
+					BOUND_LISTENER(Player, Value)
+				else
+					if #Queue.Reliable[1] < 256 then
+						table.insert(Queue.Reliable[1], table.pack(Player, Value))
+					end
 				end
 			end
 		else
@@ -2002,6 +1669,46 @@ Returns.SetDecodeErrorHandler = SetDecodeErrorHandler
 Returns.SetPacketDropHandler = SetPacketDropHandler
 Returns.SetListenerErrorHandler = SetListenerErrorHandler
 Returns.Remotes = REMOTE_NAMES
+Returns.Pleek = {
+	Suppress = {
+		On = function(Listener: (Player: Player, Value: boolean) -> ()): () -> ()
+			if Events.Reliable[0] ~= nil then
+				warn("[BlinkBlox]: \"Suppress\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[0] = Listener
+			local Pending = Queue.Reliable[0]
+			Queue.Reliable[0] = {}
+			for _, Arguments in Pending do
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan and not ListenerFailed(Arguments[1], "Suppress", ListenerFailure) then task.spawn(error, ListenerFailure, 0) end
+			end
+			return function (): ()
+				if Events.Reliable[0] == Listener then
+					Events.Reliable[0] = nil
+				end
+			end
+		end
+	},
+	TestRage = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
+			if Events.Reliable[1] ~= nil then
+				warn("[BlinkBlox]: \"TestRage\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[1] = Listener
+			local Pending = Queue.Reliable[1]
+			Queue.Reliable[1] = {}
+			for _, Arguments in Pending do
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan and not ListenerFailed(Arguments[1], "TestRage", ListenerFailure) then task.spawn(error, ListenerFailure, 0) end
+			end
+			return function (): ()
+				if Events.Reliable[1] == Listener then
+					Events.Reliable[1] = nil
+				end
+			end
+		end
+	},
+}
 Returns.Sound = {
 	PlaySound = {
 		Fire = function(Player: Player, Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }): ()
@@ -2195,342 +1902,6 @@ Returns.Tween = {
 		FireExcept = function(Except: Player, Value: { Instance: Instance? }): ()
 			LoadScratch()
 			SerdesFunctions.Tween_WriteEVENT_StopTween(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-}
-Returns.Ludo = {
-	LudoStarted = {
-		Fire = function(Player: Player, Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }): ()
-			LoadPlayer(Player)
-			local Cursor, Instances = Mark()
-			local Sent: boolean, Failure: any = pcall(SerdesFunctions.Ludo_WriteEVENT_LudoStarted, Value)
-			if Sent ~= true then
-				Rollback(Cursor, Instances)
-				error(Failure, 0)
-			end
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoStarted(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoStarted(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoStarted(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	LudoEnded = {
-		Fire = function(Player: Player, Value: nil): ()
-			LoadPlayer(Player)
-			SerdesFunctions.Ludo_WriteEVENT_LudoEnded(Value)
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: nil): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoEnded(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: nil): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoEnded(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: nil): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_LudoEnded(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	PlayerDisconnected = {
-		Fire = function(Player: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }): ()
-			LoadPlayer(Player)
-			SerdesFunctions.Ludo_WriteEVENT_PlayerDisconnected(Value)
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerDisconnected(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerDisconnected(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown") }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerDisconnected(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	CubeRolling = {
-		Fire = function(Player: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }): ()
-			LoadPlayer(Player)
-			local Cursor, Instances = Mark()
-			local Sent: boolean, Failure: any = pcall(SerdesFunctions.Ludo_WriteEVENT_CubeRolling, Value)
-			if Sent ~= true then
-				Rollback(Cursor, Instances)
-				error(Failure, 0)
-			end
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_CubeRolling(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_CubeRolling(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_CubeRolling(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	RollCube = {
-		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
-			local Listeners = table.clone(Events.Reliable[9])
-			table.insert(Listeners, Listener)
-			Events.Reliable[9] = Listeners
-			local Pending = Queue.Reliable[9]
-			Queue.Reliable[9] = {}
-			for _, Arguments in Pending do
-				Spawn(RunListener, "RollCube", Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				local Index = table.find(Events.Reliable[9], Listener)
-				if Index ~= nil then
-					local Listeners = table.clone(Events.Reliable[9])
-					table.remove(Listeners, Index)
-					Events.Reliable[9] = Listeners
-					ListenerEpoch += 1
-				end
-			end
-		end
-	},
-	RollCubeResult = {
-		Fire = function(Player: Player, Value: number): ()
-			LoadPlayer(Player)
-			SerdesFunctions.Ludo_WriteEVENT_RollCubeResult(Value)
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: number): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_RollCubeResult(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: number): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_RollCubeResult(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: number): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_RollCubeResult(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	ShowPhrase = {
-		Fire = function(Player: Player, Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }): ()
-			LoadPlayer(Player)
-			SerdesFunctions.Ludo_WriteEVENT_ShowPhrase(Value)
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_ShowPhrase(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_ShowPhrase(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_ShowPhrase(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	MovePawn = {
-		On = function(Listener: (Player: Player, Value: number) -> ()): () -> ()
-			if Events.Reliable[12] ~= nil then
-				warn("[BlinkBlox]: \"MovePawn\" already has a listener. SingleAsync keeps only the newest one, and the replaced listener's disconnect stops working.")
-			end
-			Events.Reliable[12] = Listener
-			local Pending = Queue.Reliable[12]
-			Queue.Reliable[12] = {}
-			for _, Arguments in Pending do
-				Spawn(RunListener, "MovePawn", Listener, table.unpack(Arguments, 1, Arguments.n))
-			end
-			return function (): ()
-				if Events.Reliable[12] == Listener then
-					Events.Reliable[12] = nil
-				end
-			end
-		end
-	},
-	PawnMoved = {
-		Fire = function(Player: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }): ()
-			LoadPlayer(Player)
-			SerdesFunctions.Ludo_WriteEVENT_PawnMoved(Value)
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PawnMoved(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PawnMoved(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), PawnIndex: number, Roll: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PawnMoved(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in Players:GetPlayers() do
-				if Player == Except then
-					continue
-				end
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-	},
-	PlayerTakePlace = {
-		Fire = function(Player: Player, Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }): ()
-			LoadPlayer(Player)
-			local Cursor, Instances = Mark()
-			local Sent: boolean, Failure: any = pcall(SerdesFunctions.Ludo_WriteEVENT_PlayerTakePlace, Value)
-			if Sent ~= true then
-				Rollback(Cursor, Instances)
-				error(Failure, 0)
-			end
-			SavePlayerBuffer(Player)
-		end,
-		FireAll = function(Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerTakePlace(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			AppendShared(Buffer, Size, Instances)
-		end,
-		FireList = function(List: {Player}, Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerTakePlace(Value)
-			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
-			KeepScratch()
-			for _, Player in List do
-				AppendPlayer(Player, Buffer, Size, Instances)
-			end
-		end,
-		FireExcept = function(Except: Player, Value: { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }): ()
-			LoadScratch()
-			SerdesFunctions.Ludo_WriteEVENT_PlayerTakePlace(Value)
 			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
 			KeepScratch()
 			for _, Player in Players:GetPlayers() do

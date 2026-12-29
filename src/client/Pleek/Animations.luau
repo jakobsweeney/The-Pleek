@@ -145,12 +145,6 @@ local function setBackpackEnabled(enabled: boolean)
 end
 
 local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart)
-	-- The server swaps the character directly, so the camera has to be told.
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera.CameraSubject = humanoid
-	end
-
 	-- Hides the hotbar, which would let the player put their attack away.
 	setBackpackEnabled(false)
 	maid:Add(function()
@@ -257,10 +251,10 @@ local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart
 		end,
 	}))
 
-	local tool = character:WaitForChild("PleekAttack", LOAD_TIMEOUT)
+	local tool = character:WaitForChild("PleekGrab", LOAD_TIMEOUT)
 	if not (tool and tool:IsA("Tool")) then
 		if character:IsDescendantOf(Workspace) then
-			logger:Warn("The Pleek's attack did not load")
+			logger:Warn("The Pleek's grab did not load")
 		end
 		return
 	end
@@ -272,7 +266,7 @@ local function controlPleek(character: Model, humanoid: Humanoid, root: BasePart
 		if now < nextAttack or humanoid.Health <= 0 then
 			return
 		end
-		nextAttack = now + PleekConfig.AttackCooldown
+		nextAttack = now + PleekConfig.GrabCooldown
 
 		local attack = tracks.Attack
 		if attack then

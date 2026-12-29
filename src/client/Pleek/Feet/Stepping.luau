@@ -87,7 +87,11 @@ local function getLift(progress: number): number
 end
 
 local function getStepTime(speed: number): number
-	local run = (speed - PleekConfig.WalkSpeed) / (PleekConfig.MaxSpeed - PleekConfig.WalkSpeed)
+	if speed > PleekConfig.RunSpeed then
+		-- The steps cannot get longer any more, only quicker.
+		return RUN_STEP_TIME * PleekConfig.RunSpeed / speed
+	end
+	local run = (speed - PleekConfig.WalkSpeed) / (PleekConfig.RunSpeed - PleekConfig.WalkSpeed)
 	return WALK_STEP_TIME + (RUN_STEP_TIME - WALK_STEP_TIME) * math.clamp(run, 0, 1)
 end
 

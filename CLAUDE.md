@@ -53,6 +53,7 @@ public API. The sound system demonstrates this pattern:
 
 - `src/client/Sounds/init.luau` -- sound manager implementation
 - `src/client/Sounds/Replication.luau` -- network replication adapter
+- `src/client/Core/MoveInput.luau` -- which way the player wants to walk
 - `src/client/Core/Keybind.luau` -- named action input routing and holds
 - `src/client/Core/Character/Character.luau` -- local character lifecycle tracker
 - `src/client/Front/Scale.luau` -- client UI scaling
@@ -222,6 +223,8 @@ Reusable modules available to both realms:
 - `Math/` -- shared math utilities
 - `Replicated/` -- shared replicated wrappers such as tweens
 - `Runtime/` -- steppers, timers, and raw library operations
+- `GrabTarget.luau` -- which survivor a Pleek would pick up right now
+- `ThrowSwing.luau` -- where a survivor is during the wind-up and the throw
 - `Maid.luau` -- connection and object cleanup
 - `Value.luau` -- observable typed state
 - `Types.luau` -- shared exported types for packages and content rigs
@@ -249,6 +252,7 @@ module, not in config tables.
 BlinkBlox `.blink` source schemas:
 
 - `init.blink` imports sub-schemas and declares output locations.
+- `Pleek.blink` owns the Pleek's input remotes.
 - `Sound.blink` owns sound remotes.
 - `Tween.blink` owns tween remotes.
 
@@ -848,13 +852,32 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/config/Round.luau` -- round timing, minimum players, spawn tags
 - `src/config/Pleek.luau` -- speed, attack, model size, animation IDs
 - `src/server/Round/init.luau` -- round loop, role pick, win conditions
+- `src/server/Round/Revives.luau` -- sells revives; owns the only ProcessReceipt
+- `src/server/Round/SurvivorSpeed.luau` -- running speed of everyone but the Pleek
 - `src/server/Pleek/Rig.luau` -- makes the prefab controllable
-- `src/server/Pleek/Attack.luau` -- server-checked attack, input through a Tool
+- `src/server/Pleek/Grab.luau` -- grabbing, carrying and throwing, input through a Tool
+- `src/server/Pleek/Thrown.luau` -- the flight, the damage and getting up again
+- `src/server/Pleek/Ragdoll.luau` -- loosens the arms and legs of a survivor
+- `src/server/Pleek/Shield.luau` -- keeps the Pleek off a survivor for a few seconds
+- `src/server/Pleek/Dummies.luau` -- stand-ins for survivors in the test mode
 - `src/server/Pleek/Control.luau` -- swaps a player into the Pleek
 - `src/server/Pleek/Sandbox.luau` -- movement test mode, see below
-- `src/server/Pleek/Speed.luau` -- speeds the Pleek up over the round
+- `src/server/Pleek/Speed.luau` -- how fast the Pleek may go
+- `src/server/Pleek/Rage.luau` -- the enraged Pleek of the last seconds
+- `src/server/Pleek/RageTest.luau` -- lets testers enrage the Pleek
+- `src/server/Pleek/Suppression.luau` -- the ability to be silent and dark
 - `src/client/Pleek/Movement.luau` -- heavy starts, stops and turns
-- `src/client/Pleek/Animations.luau` -- animations, camera and dance key
+- `src/client/Core/Player/CameraSubject.luau` -- points the camera at every new character
+- `src/client/Pleek/Animations.luau` -- animations and dance key
+- `src/client/Pleek/Grip.luau` -- where a carried survivor is, and the wind-up
+- `src/client/Pleek/HoldPose.luau` -- arms of a carrying Pleek seen from outside
+- `src/client/Pleek/FirstPerson/init.luau` -- the Pleek player's view
+- `src/client/Pleek/FirstPerson/Look.luau` -- mouse, stick and touch to a direction
+- `src/client/Pleek/FirstPerson/Handover.luau` -- the moment between letting go and the server's throw
+- `src/client/Pleek/FirstPerson/Limbs.luau` -- keeps loose limbs attached while carried
+- `src/client/Pleek/FirstPerson/GrabHighlight.luau` -- outlines who can be picked up
+- `src/client/Pleek/FirstPerson/ClearView.luau` -- fades a survivor in front of the camera
+- `src/client/Pleek/FirstPerson/Hands.luau` -- holds the hands up in that view
 - `src/client/Pleek/Feet/init.luau` -- runs the legs of every Pleek
 - `src/client/Pleek/Feet/Targets.luau` -- creates the IK targets in Terrain
 - `src/client/Pleek/Feet/Stepping.luau` -- decides when and where feet step
@@ -862,9 +885,18 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/Feet/Legs.luau` -- works out the hip, knee and ankle angles
 - `src/client/Pleek/Feet/Footsteps.luau` -- step sounds, silences Roblox's own
 - `src/client/Pleek/Voice.luau` -- body loops and occasional calls
+- `src/client/Pleek/RageView.luau` -- the red, shaking view during the rage
+- `src/client/Pleek/SurvivorRageView.luau` -- shows that view to survivors
+- `src/client/Pleek/GetUp.luau` -- lets a thrown player run again at once
+- `src/client/Pleek/Blackout.luau` -- turns the lights of the map off while suppressed
+- `src/client/Pleek/Glow.luau` -- fades the glow while suppressed
+- `src/client/Pleek/SuppressionInput.luau` -- sends the suppression key to the server
 - `src/client/Pleek/SoundFolders.luau` -- finds the Sound objects in Content
 - `src/client/Pleek/Jiggle/init.luau` -- which parts wobble and how much; runs SmartBone2
 - `src/client/Pleek/Jiggle/Chains.luau` -- connects the bones to SmartBone2
+- `src/client/Front/TestButtons.luau` -- buttons that only testers see
+- `src/client/Front/SuppressionButton.luau` -- shows the ability and its cooldown
+- `src/client/Front/ReviveButton.luau` -- buy button for caught players
 - `src/client/Front/RoundHud.luau` -- role and timer text
 
 Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
@@ -876,14 +908,20 @@ The place file must provide:
 - footstep `Sound`s in folders under `ReplicatedStorage.Content.Sounds.Pleek`; each
   step plays one from every folder (`StepThud`, `StepWet`)
 - body `Sound`s in `ReplicatedStorage.Content.Sounds.PleekVoice`, in the folders
-  `Loops` and `Calls`
+  `Loops`, `Calls` and `Scream`
 - SmartBone2 anywhere in `ReplicatedStorage`; without it nothing wobbles
 - parts tagged `SurvivorSpawn` and `PleekSpawn` in the map
 - normal `SpawnLocation`s in the lobby, for caught players and late joiners
 
 State is replicated through attributes: `RoundPhase`, `RoundEndsAt` and
 `RoundWinner` on `Workspace`, `Role` on each `Player`, and `IsPleek` on the
-Pleek's character.
+Pleek's character. A Pleek that carries someone has them in the ObjectValue
+`HeldVictim` and, while it winds up, the start time in `ChargeStart`. `ThrowStart`
+is set during the throwing swing. `Suppressed` is set while the ability is on, and
+`SuppressionReadyAt` is the server time from which it can be used again. `Enraged`
+is set for the last seconds of a round. Players who may use the test buttons have
+`CanTest`. Caught players have `CanRevive`, and
+`Revives` counts the ones they bought and did not use yet.
 
 ## Runtime systems
 

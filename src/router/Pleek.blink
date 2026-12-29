@@ -1,0 +1,18 @@
+-- Pleek.blink
+-- true when the Pleek's player presses the suppression key, false on release.
+event Suppress {
+	From: Client,
+	Type: Reliable,
+	Call: SingleSync,
+	Rate: 10,
+	Burst: 20,
+	Data: boolean,
+}
+
+-- The test button that enrages the Pleek. The server checks who may use it.
+event TestRage {
+	From: Client,
+	Type: Reliable,
+	Call: SingleSync,
+	Rate: 2,
+}

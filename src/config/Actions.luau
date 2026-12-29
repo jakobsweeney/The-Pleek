@@ -1,6 +1,6 @@
 --!strict
 
-export type ActionName = "Interact" | "Sprint" | "Dance"
+export type ActionName = "Interact" | "Sprint" | "Dance" | "Suppress" | "TestRage"
 
 export type TouchButton = {
 	Text: string,
@@ -28,6 +28,16 @@ local Actions: { [ActionName]: Action } = {
 	Dance = {
 		Keyboard = { Enum.KeyCode.G },
 		Gamepad = { Enum.KeyCode.DPadDown },
+	},
+	-- Only for the Pleek. Front/SuppressionButton is its touch button and names
+	-- these keys.
+	Suppress = {
+		Keyboard = { Enum.KeyCode.Q },
+		Gamepad = { Enum.KeyCode.ButtonL2 },
+	},
+	-- Only for testers. Front/TestButtons names this key.
+	TestRage = {
+		Keyboard = { Enum.KeyCode.K },
 	},
 }
 

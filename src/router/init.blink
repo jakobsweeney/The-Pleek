@@ -2,5 +2,6 @@ option TypesOutput = "../lib/shared/NetTypes.luau"
 option ClientOutput = "../client/Net.luau"
 option ServerOutput = "../server/Net.luau"
 
+import "./Pleek"
 import "./Sound"
 import "./Tween"

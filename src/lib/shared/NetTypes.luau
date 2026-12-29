@@ -512,23 +512,15 @@ export type Tween_TweenInfoData = { Time: number, EasingStyle: ("Linear" | "Sine
 export type Tween_PropertyTable = {[string]: any}
 export type Tween_InstanceData = { Instance: Instance? }
 export type Tween_RunTweenData = { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }
-export type Ludo_Color = ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown")
-export type Ludo_Controller = { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string }
-export type Ludo_Seat = { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }
-export type Ludo_LudoInit = { Board: Instance, Seats: { { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } } }, Seed: number }
-export type Ludo_PlayerWinPlace = { Seat: { Color: ("Red" | "Green" | "Blue" | "Yellow" | "Magenta" | "Orange" | "Cyan" | "Brown"), Controller: { Kind: "Player", Target: Player } | { Kind: "Bot", Name: string } }, PlaceNumber: number }
-export type Ludo_PhraseId = ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown")
-export type Ludo_PhraseVariable = { Key: string, Value: string }
-export type Ludo_PhraseData = { Phrase: ("PlayerTurn" | "YourTurn" | "RolledSix" | "Captured" | "Deployed" | "ScoredHome" | "ThreeSixes" | "NoMoves" | "WinGame" | "StartingCountdown"), Vars: { { Key: string, Value: string } } }
 
 
 
 return {
+	Pleek = {
+	},
 	Sound = {
 	},
 	Tween = {
-	},
-	Ludo = {
 	},
 
 }

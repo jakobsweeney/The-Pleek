@@ -228,7 +228,7 @@ function Rig.Create(): Rig?
 	end
 
 	local root, humanoid = ensureCharacterParts(model)
-	humanoid.WalkSpeed = PleekConfig.WalkSpeed
+	humanoid.WalkSpeed = PleekConfig.StartSpeed
 	-- Too heavy to jump. This also hides the jump button on phones.
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = 0

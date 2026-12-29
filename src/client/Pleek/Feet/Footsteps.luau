@@ -6,7 +6,7 @@
 	Roblox gives every character.
 
 	Every step plays one random sound from each folder in
-	ReplicatedStorage.Content.Sounds.Pleek.
+	ReplicatedStorage.Content.Sounds.Pleek. A suppressed Pleek makes none.
 ]=]
 
 local Debris = game:GetService("Debris")
@@ -30,6 +30,7 @@ local logger = Log:ForContext("PleekFootsteps")
 export type Footsteps = {
 	-- The sounds to choose from, one list per folder.
 	Layers: { { Sound } },
+	Root: BasePart,
 	-- The feet that were in the air a frame ago.
 	InAir: { [Targets.Foot]: boolean },
 	Maid: Maid.Maid,
@@ -107,16 +108,18 @@ function Footsteps.Create(root: BasePart): Footsteps
 	for _, child in root:GetChildren() do
 		silenceDefault(child)
 	end
-	return { Layers = getLayers(), InAir = {}, Maid = maid }
+	return { Layers = getLayers(), Root = root, InAir = {}, Maid = maid }
 end
 
 --[=[
 	Call it every frame, after Stepping has moved the feet.
 ]=]
 function Footsteps.Update(footsteps: Footsteps, feet: { Targets.Foot }, velocity: Vector3)
+	local model = footsteps.Root.Parent
+	local isSilent = model ~= nil and model:GetAttribute("Suppressed") == true
 	for _, foot in feet do
 		local isInAir = foot.StepProgress ~= nil
-		if footsteps.InAir[foot] and not isInAir then
+		if footsteps.InAir[foot] and not isInAir and not isSilent then
 			local volume = math.clamp(velocity.Magnitude / PleekConfig.WalkSpeed, MIN_VOLUME, 1)
 			playStep(footsteps.Layers, foot.Target, volume)
 		end

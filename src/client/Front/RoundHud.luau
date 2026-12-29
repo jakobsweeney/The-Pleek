@@ -7,7 +7,10 @@
 ]=]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local RoundConfig = require(ReplicatedStorage.Configs.Round)
 
 local UPDATE_INTERVAL = 0.25
 
@@ -42,6 +45,11 @@ local function formatTimeLeft(): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
+local function isPleekEnraged(): boolean
+	local endsAt = Workspace:GetAttribute("RoundEndsAt")
+	return typeof(endsAt) == "number" and endsAt - Workspace:GetServerTimeNow() <= RoundConfig.RageLength
+end
+
 local function getStatus(): string
 	local phase = Workspace:GetAttribute("RoundPhase")
 
@@ -52,8 +60,14 @@ local function getStatus(): string
 	elseif phase == "Playing" then
 		local role = player:GetAttribute("Role")
 		if role == "Pleek" then
+			if isPleekEnraged() then
+				return `YOU ARE ENRAGED. One throw kills!\n{formatTimeLeft()}`
+			end
 			return `YOU ARE THE PLEEK. Catch everyone!\n{formatTimeLeft()}`
 		elseif role == "Survivor" then
+			if isPleekEnraged() then
+				return `THE PLEEK IS ENRAGED. RUN!\n{formatTimeLeft()}`
+			end
 			return `Survive the Pleek\n{formatTimeLeft()}`
 		end
 		return `Round in progress\n{formatTimeLeft()}`

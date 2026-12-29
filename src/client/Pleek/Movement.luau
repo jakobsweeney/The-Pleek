@@ -9,7 +9,6 @@
 	asks for a share of it, so the two never overwrite each other.
 ]=]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -22,10 +21,8 @@ local Maid = require(Util.Maid)
 local PleekConfig = require(Configs.Pleek)
 
 local Character = require(Scene.Core.Player.Character)
+local MoveInput = require(Scene.Core.MoveInput)
 
-local BIND_NAME = "PleekMovement"
--- Right after Roblox's own controls, which would otherwise have the last word.
-local BIND_PRIORITY = Enum.RenderPriority.Input.Value + 1
 -- Studs per second the momentum may be ahead of the body, so that pushing
 -- against a wall does not store up speed.
 local MAX_LEAD = 4
@@ -33,13 +30,13 @@ local MAX_LEAD = 4
 local maid = Maid.new()
 
 -- The direction the player asks for, on the ground. Up to 1 long.
-local function getInput(controls: any): Vector3
+local function getInput(): Vector3
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return Vector3.zero
 	end
 
-	local move: Vector3 = controls:GetMoveVector()
+	local move = MoveInput.Get()
 	local _, yaw = camera.CFrame:ToOrientation()
 	local direction = CFrame.Angles(0, yaw, 0) * Vector3.new(move.X, 0, move.Z)
 	return if direction.Magnitude > 1 then direction.Unit else direction
@@ -49,21 +46,18 @@ local function controlPleek(humanoid: Humanoid, root: BasePart)
 	-- Only the player who controls the character can switch this off.
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 
-	local playerScripts = Players.LocalPlayer:WaitForChild("PlayerScripts")
-	local controls = (require :: any)(playerScripts:WaitForChild("PlayerModule")):GetControls()
-	if not humanoid:IsDescendantOf(Workspace) then
-		return
-	end
 	local momentum = Vector3.zero
 
-	RunService:BindToRenderStep(BIND_NAME, BIND_PRIORITY, function(dt: number)
+	-- The last moment before the Humanoid moves. Any other control script has had
+	-- its turn by then, so this one has the last word.
+	maid:Add(RunService.PreSimulation:Connect(function(dt: number)
 		local topSpeed = humanoid.WalkSpeed
 		if humanoid.Health <= 0 or topSpeed <= 0 then
 			momentum = Vector3.zero
 			return
 		end
 
-		local wanted = getInput(controls) * topSpeed
+		local wanted = getInput() * topSpeed
 		local isSlowing = wanted.Magnitude < momentum.Magnitude
 		local time = if isSlowing then PleekConfig.StopTime else PleekConfig.StartTime
 		local change = wanted - momentum
@@ -79,10 +73,7 @@ local function controlPleek(humanoid: Humanoid, root: BasePart)
 			momentum = direction * math.min(momentum.Magnitude, actual + MAX_LEAD, topSpeed)
 		end
 		humanoid:Move(momentum / topSpeed, false)
-	end)
-	maid:Add(function()
-		RunService:UnbindFromRenderStep(BIND_NAME)
-	end)
+	end))
 end
 
 Character.BindToCharacter(function(character, humanoid, root)

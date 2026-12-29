@@ -4,6 +4,7 @@
 --[=[
 	Movement test mode. While rounds are disabled in Configs.Round, every player
 	spawns as the Pleek, so controls can be tested alone with the Play button.
+	Dummies stand in for the survivors.
 ]=]
 
 local Players = game:GetService("Players")
@@ -16,19 +17,17 @@ local Configs = ReplicatedStorage.Configs
 local Log = require(Util.Debug).Log
 local RoundConfig = require(Configs.Round)
 
-local Attack = require(ServerStorage.Scene.Pleek.Attack)
 local Control = require(ServerStorage.Scene.Pleek.Control)
+local Dummies = require(ServerStorage.Scene.Pleek.Dummies)
+local Grab = require(ServerStorage.Scene.Pleek.Grab)
 local Rig = require(ServerStorage.Scene.Pleek.Rig)
 local Speed = require(ServerStorage.Scene.Pleek.Speed)
+local Suppression = require(ServerStorage.Scene.Pleek.Suppression)
 
 local logger = Log:ForContext("PleekSandbox")
 
 -- Lets Roblox finish spawning the normal character before it is replaced.
 local SETTLE_TIME = 0.5
-
-local function getNoTargets(): { Model }
-	return {}
-end
 
 local function onCharacterAdded(player: Player, character: Model)
 	if character:GetAttribute("IsPleek") then
@@ -44,7 +43,9 @@ local function onCharacterAdded(player: Player, character: Model)
 	if rig then
 		Control.Become(player, rig)
 		Speed.Start(rig, RoundConfig.TestSpeedUpLength)
-		Attack.Equip(rig, getNoTargets)
+		Grab.Equip(rig, Dummies.GetAll)
+		Suppression.Equip(rig)
+		Dummies.Start(rig.Root.CFrame)
 	end
 end
 
