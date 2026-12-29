@@ -2,8 +2,8 @@
 -- Look
 
 --[=[
-	Turns the mouse, a gamepad stick or a finger into the direction the Pleek
-	looks in.
+	Turns the mouse, a gamepad stick or a finger into the direction a
+	player in first person looks in.
 
 	It keeps that direction itself and never reads the camera, so another camera
 	script cannot make the view spin.

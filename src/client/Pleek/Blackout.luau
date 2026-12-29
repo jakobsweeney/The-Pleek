@@ -4,7 +4,7 @@
 --[=[
 	Turns off every light in the map while a Pleek is suppressed, and the lights on
 	the Pleek itself: Lights, neon parts and glowing surfaces. Lights that survivors
-	carry stay on. Glow does the surfaces of the Pleek.
+	carry stay on, and so do the ones tagged "StaysLit", like those of the doors. Glow does the surfaces of the Pleek.
 ]=]
 
 local CollectionService = game:GetService("CollectionService")
@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local DoorConfig = require(ReplicatedStorage.Configs.Doors)
 local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 
 type Dimmed = {
@@ -44,6 +45,12 @@ local function isOnCharacter(instance: Instance, pleekToo: boolean): boolean
 	return false
 end
 
+local function staysLit(instance: Instance): boolean
+	local parent = instance.Parent
+	return instance:HasTag(DoorConfig.StaysLitTag)
+		or (instance:IsA("Light") and parent ~= nil and parent:HasTag(DoorConfig.StaysLitTag))
+end
+
 local function dim(instance: Instance)
 	local property: string
 	local dark: any
@@ -56,7 +63,7 @@ local function dim(instance: Instance)
 	else
 		return
 	end
-	if isOnCharacter(instance, property == "EmissiveStrength") then
+	if staysLit(instance) or isOnCharacter(instance, property == "EmissiveStrength") then
 		return
 	end
 

@@ -19,7 +19,7 @@ local RunService = game:GetService("RunService")
 
 local SerdesFunctions = {}
 local BASE_EVENT_NAME = "BLINK"
-local SCHEMA_SIGNATURE = "0e1d92c5ebbd462d"
+local SCHEMA_SIGNATURE = "440960d7d1b1a211"
 local REMOTE_NAMES = table.freeze({ Reliable = BASE_EVENT_NAME .. "_RELIABLE_REMOTE", Unreliable = BASE_EVENT_NAME .. "_UNRELIABLE_REMOTE" })
 local SendSize = 64
 local SendOffset = 0
@@ -526,13 +526,15 @@ local MissingInstance = false
 --> What an event's reader raises to refuse its event; see CloseDecode.
 local MISSING_SIGNAL = table.freeze({})
 local MISSING_INSTANCE = "An Instance it carried did not arrive: it is not streamed in or not replicated to this side, or it was destroyed before the packet came. Only this event was dropped."
-local RATE_TEMPLATE = table.freeze({20, 0, 0, 0, 2, 0, 0, 0} :: {number})
+local RATE_TEMPLATE = table.freeze({20, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0} :: {number})
 local SerdesEvent = "?"
 local SerdesThread: thread?
 Queue.Reliable[0] = table.create(256)
 EventNames.Reliable[0] = "Suppress"
 Queue.Reliable[1] = table.create(256)
 EventNames.Reliable[1] = "TestRage"
+Queue.Reliable[2] = table.create(256)
+EventNames.Reliable[2] = "TestRole"
 export type Sound_PlaySoundData = { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }
 export type Tween_EasingStyle = ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic")
 export type Tween_EasingDirection = ("In" | "Out" | "InOut")
@@ -555,11 +557,16 @@ function SerdesFunctions.Pleek_ReadEVENT_TestRage(): (nil)
 	return nil
 end
 
+function SerdesFunctions.Pleek_ReadEVENT_TestRole(): (nil)
+	local RecieveBuffer = RecieveBuffer
+	return nil
+end
+
 function SerdesFunctions.Sound_WriteEVENT_PlaySound(Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }): ()
 	-- Allocate BLOCK: 2 bytes
 	local BLOCK_START = Allocate(2)
 	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 3)
 	table.insert(SendInstances, Value.Parent or Null)
 	do
 		local Length = #Value.Channel
@@ -586,66 +593,6 @@ function SerdesFunctions.Sound_WriteEVENT_PlaySound(Value: { Parent: BasePart?, 
 end
 
 function SerdesFunctions.Tween_WriteEVENT_RunTween(Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }): ()
-	-- Allocate BLOCK: 16 bytes
-	local BLOCK_START = Allocate(16)
-	local BITFIELD_1_0
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 3)
-	table.insert(SendInstances, Value.Instance or Null)
-	buffer.writef32(SendBuffer, BLOCK_START + 1, Value.Info.Time)
-	BITFIELD_1_0 = 0
-	if Value.Info.EasingStyle == "Linear" then
-	elseif Value.Info.EasingStyle == "Sine" then
-		BITFIELD_1_0 += 1
-	elseif Value.Info.EasingStyle == "Back" then
-		BITFIELD_1_0 += 2
-	elseif Value.Info.EasingStyle == "Quad" then
-		BITFIELD_1_0 += 3
-	elseif Value.Info.EasingStyle == "Quart" then
-		BITFIELD_1_0 += 4
-	elseif Value.Info.EasingStyle == "Quint" then
-		BITFIELD_1_0 += 5
-	elseif Value.Info.EasingStyle == "Bounce" then
-		BITFIELD_1_0 += 6
-	elseif Value.Info.EasingStyle == "Elastic" then
-		BITFIELD_1_0 += 7
-	elseif Value.Info.EasingStyle == "Exponential" then
-		BITFIELD_1_0 += 8
-	elseif Value.Info.EasingStyle == "Circular" then
-		BITFIELD_1_0 += 9
-	elseif Value.Info.EasingStyle == "Cubic" then
-		BITFIELD_1_0 += 10
-	else
-		error(`Unexpected enum: {Value.Info.EasingStyle}, expected one of "Linear" or "Sine" or "Back" or "Quad" or "Quart" or "Quint" or "Bounce" or "Elastic" or "Exponential" or "Circular" or "Cubic".`)
-	end
-	if Value.Info.EasingDirection == "In" then
-	elseif Value.Info.EasingDirection == "Out" then
-		BITFIELD_1_0 += 16
-	elseif Value.Info.EasingDirection == "InOut" then
-		BITFIELD_1_0 += 32
-	else
-		error(`Unexpected enum: {Value.Info.EasingDirection}, expected one of "In" or "Out" or "InOut".`)
-	end
-	buffer.writei32(SendBuffer, BLOCK_START + 6, Value.Info.RepeatCount)
-	if Value.Info.Reverses then BITFIELD_1_0 += 0x40 end
-	buffer.writef32(SendBuffer, BLOCK_START + 10, Value.Info.DelayTime)
-	do
-		local Elements_1 = 0
-		for Key_1, Element_1 in Value.Properties do
-			Elements_1 += 1
-			local Length = #Key_1
-			if not (Length <= 65535) then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
-			WriteVarLength(Length)
-			Allocate(Length)
-			buffer.writestring(SendBuffer, SendOffset, Key_1, Length)
-			table.insert(SendInstances, if Element_1 == nil then Null else Element_1)
-		end
-		if not (Elements_1 <= 65535) then error(`Expected "Elements_1" to be smaller than or equal to 65535, got {Elements_1} instead.`) end
-		buffer.writeu16(SendBuffer, BLOCK_START + 14, Elements_1)
-	end
-	buffer.writeu8(SendBuffer, BLOCK_START + 5, BITFIELD_1_0)
-end
-
-function SerdesFunctions.Tween_WriteEVENT_QueueTween(Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }): ()
 	-- Allocate BLOCK: 16 bytes
 	local BLOCK_START = Allocate(16)
 	local BITFIELD_1_0
@@ -705,17 +652,77 @@ function SerdesFunctions.Tween_WriteEVENT_QueueTween(Value: { Instance: Instance
 	buffer.writeu8(SendBuffer, BLOCK_START + 5, BITFIELD_1_0)
 end
 
+function SerdesFunctions.Tween_WriteEVENT_QueueTween(Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }): ()
+	-- Allocate BLOCK: 16 bytes
+	local BLOCK_START = Allocate(16)
+	local BITFIELD_1_0
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 5)
+	table.insert(SendInstances, Value.Instance or Null)
+	buffer.writef32(SendBuffer, BLOCK_START + 1, Value.Info.Time)
+	BITFIELD_1_0 = 0
+	if Value.Info.EasingStyle == "Linear" then
+	elseif Value.Info.EasingStyle == "Sine" then
+		BITFIELD_1_0 += 1
+	elseif Value.Info.EasingStyle == "Back" then
+		BITFIELD_1_0 += 2
+	elseif Value.Info.EasingStyle == "Quad" then
+		BITFIELD_1_0 += 3
+	elseif Value.Info.EasingStyle == "Quart" then
+		BITFIELD_1_0 += 4
+	elseif Value.Info.EasingStyle == "Quint" then
+		BITFIELD_1_0 += 5
+	elseif Value.Info.EasingStyle == "Bounce" then
+		BITFIELD_1_0 += 6
+	elseif Value.Info.EasingStyle == "Elastic" then
+		BITFIELD_1_0 += 7
+	elseif Value.Info.EasingStyle == "Exponential" then
+		BITFIELD_1_0 += 8
+	elseif Value.Info.EasingStyle == "Circular" then
+		BITFIELD_1_0 += 9
+	elseif Value.Info.EasingStyle == "Cubic" then
+		BITFIELD_1_0 += 10
+	else
+		error(`Unexpected enum: {Value.Info.EasingStyle}, expected one of "Linear" or "Sine" or "Back" or "Quad" or "Quart" or "Quint" or "Bounce" or "Elastic" or "Exponential" or "Circular" or "Cubic".`)
+	end
+	if Value.Info.EasingDirection == "In" then
+	elseif Value.Info.EasingDirection == "Out" then
+		BITFIELD_1_0 += 16
+	elseif Value.Info.EasingDirection == "InOut" then
+		BITFIELD_1_0 += 32
+	else
+		error(`Unexpected enum: {Value.Info.EasingDirection}, expected one of "In" or "Out" or "InOut".`)
+	end
+	buffer.writei32(SendBuffer, BLOCK_START + 6, Value.Info.RepeatCount)
+	if Value.Info.Reverses then BITFIELD_1_0 += 0x40 end
+	buffer.writef32(SendBuffer, BLOCK_START + 10, Value.Info.DelayTime)
+	do
+		local Elements_1 = 0
+		for Key_1, Element_1 in Value.Properties do
+			Elements_1 += 1
+			local Length = #Key_1
+			if not (Length <= 65535) then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
+			WriteVarLength(Length)
+			Allocate(Length)
+			buffer.writestring(SendBuffer, SendOffset, Key_1, Length)
+			table.insert(SendInstances, if Element_1 == nil then Null else Element_1)
+		end
+		if not (Elements_1 <= 65535) then error(`Expected "Elements_1" to be smaller than or equal to 65535, got {Elements_1} instead.`) end
+		buffer.writeu16(SendBuffer, BLOCK_START + 14, Elements_1)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 5, BITFIELD_1_0)
+end
+
 function SerdesFunctions.Tween_WriteEVENT_PauseTween(Value: { Instance: Instance? }): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 5)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 6)
 	table.insert(SendInstances, Value.Instance or Null)
 end
 
 function SerdesFunctions.Tween_WriteEVENT_StopTween(Value: { Instance: Instance? }): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
-	buffer.writeu8(SendBuffer, BLOCK_START + 0, 6)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 7)
 	table.insert(SendInstances, Value.Instance or Null)
 end
 
@@ -734,6 +741,9 @@ if not RunService:IsRunning() then
 			On = NOOP_RETURNING
 		},
 		TestRage = {
+			On = NOOP_RETURNING
+		},
+		TestRole = {
 			On = NOOP_RETURNING
 		},
 	},
@@ -1540,6 +1550,20 @@ local function DecodeReliable(Player: Player, Size: number): ()
 					end
 				end
 			end
+		elseif Index == 2 then
+			local Value: nil = SerdesFunctions.Pleek_ReadEVENT_TestRole()
+			if RateAccept(Player, 9, 2, 2, "TestRole") == true then
+				local BOUND_LISTENER = Events.Reliable[2] :: ((...any) -> ())?
+				if BOUND_LISTENER ~= nil then
+					SerdesEvent = "TestRole"
+					Decoding = -2 - Index
+					BOUND_LISTENER(Player, Value)
+				else
+					if #Queue.Reliable[2] < 256 then
+						table.insert(Queue.Reliable[2], table.pack(Player, Value))
+					end
+				end
+			end
 		else
 			error("[BlinkBlox]: Unknown event index.")
 		end
@@ -1704,6 +1728,25 @@ Returns.Pleek = {
 			return function (): ()
 				if Events.Reliable[1] == Listener then
 					Events.Reliable[1] = nil
+				end
+			end
+		end
+	},
+	TestRole = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
+			if Events.Reliable[2] ~= nil then
+				warn("[BlinkBlox]: \"TestRole\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[2] = Listener
+			local Pending = Queue.Reliable[2]
+			Queue.Reliable[2] = {}
+			for _, Arguments in Pending do
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan and not ListenerFailed(Arguments[1], "TestRole", ListenerFailure) then task.spawn(error, ListenerFailure, 0) end
+			end
+			return function (): ()
+				if Events.Reliable[2] == Listener then
+					Events.Reliable[2] = nil
 				end
 			end
 		end

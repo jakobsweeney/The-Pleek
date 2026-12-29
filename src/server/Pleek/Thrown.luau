@@ -3,8 +3,8 @@
 
 --[=[
 	Takes control of a survivor's body while the Pleek carries and throws them,
-	hurts them when they hit something, and puts them on their feet right then, with a
-	shield.
+	hurts them when they hit something, and puts them on their feet a moment later,
+	with a shield.
 
 	A throw hurts once, at its first hit, and always by the same share of their
 	health. The attribute "ThrowDamage" on the character adds these up. The server
@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 local GrabTarget = require(ReplicatedStorage.Util.GrabTarget)
+local Upright = require(ReplicatedStorage.Util.Upright)
 
 local Ragdoll = require(ServerStorage.Scene.Pleek.Ragdoll)
 local Shield = require(ServerStorage.Scene.Pleek.Shield)
@@ -49,7 +50,7 @@ local HIT_TIME = 0.08
 -- Three thirds do not have to add up to exactly 1.
 local ALMOST_ALL = 0.999
 
--- The flight is over at the first hit. If that was too soft to notice: after this
+-- They have landed at the first hit. If that was too soft to notice: after this
 -- long below this speed, or after the longest time.
 local REST_SPEED = 6
 local REST_TIME = 0.1
@@ -116,27 +117,8 @@ end
 
 -- Turns a body upright, with its feet on the floor when there is one below it.
 local function setUpright(body: Body)
-	local root = body.Root
-	local _, yaw = root.CFrame:ToOrientation()
-	local height = body.Humanoid.HipHeight + root.Size.Y / 2
-	-- R6 does not count its legs in HipHeight.
-	local leg = body.Model:FindFirstChild("Left Leg")
-	if leg and leg:IsA("BasePart") then
-		height += leg.Size.Y
-	end
-	local position = root.Position
-
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { body.Model }
-	params.RespectCanCollide = true
-	local floor = Workspace:Raycast(position, Vector3.new(0, -height, 0), params)
-	if floor then
-		position = floor.Position + Vector3.new(0, height, 0)
-	end
-
-	local target = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
-	body.Model:PivotTo(target * root.CFrame:ToObjectSpace(body.Model:GetPivot()))
+	local target = Upright.GetRootCFrame(body.Model, body.Root, body.Humanoid)
+	body.Model:PivotTo(target * body.Root.CFrame:ToObjectSpace(body.Model:GetPivot()))
 	setVelocity(body, Vector3.zero, Vector3.zero)
 end
 
@@ -207,11 +189,11 @@ function Thrown.TakeControl(model: Model, root: BasePart, humanoid: Humanoid, gr
 end
 
 --[=[
-	Sends a body flying. It is on its feet again as soon as it hits something, or right
-	away without a velocity.
+	Sends a body flying. It stays limp for LandedTime after its first hit and then
+	stands up. Without a velocity it stands up right away.
 
 	@param damage number -- The share of their health this throw takes, from 0 to 1.
-	@param canHurt () -> boolean -- Asked at every hit.
+	@param canHurt () -> boolean -- Asked at the first hit.
 ]=]
 function Thrown.Launch(body: Body, velocity: Vector3, damage: number, canHurt: () -> boolean)
 	local root = body.Root
@@ -239,11 +221,22 @@ function Thrown.Launch(body: Body, velocity: Vector3, damage: number, canHurt: (
 	local change = 0
 	local flightTime = 0
 	local restTime = 0
+	-- Seconds since the first hit.
+	local landedTime: number? = nil
 
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function(dt: number)
 		if body.Humanoid.Health <= 0 or not root:IsDescendantOf(Workspace) then
 			connection:Disconnect()
+			return
+		end
+
+		if landedTime then
+			landedTime += dt
+			if landedTime >= PleekConfig.LandedTime then
+				connection:Disconnect()
+				standUp(body)
+			end
 			return
 		end
 
@@ -264,8 +257,7 @@ function Thrown.Launch(body: Body, velocity: Vector3, damage: number, canHurt: (
 		flightTime += dt
 		restTime = if now.Magnitude < REST_SPEED then restTime + dt else 0
 		if hasHit or restTime > REST_TIME or flightTime > MAX_FLIGHT_TIME then
-			connection:Disconnect()
-			standUp(body)
+			landedTime = 0
 		end
 	end)
 end

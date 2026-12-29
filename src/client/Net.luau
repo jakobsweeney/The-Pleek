@@ -17,7 +17,7 @@ local RunService = game:GetService("RunService")
 
 local SerdesFunctions = {}
 local BASE_EVENT_NAME = "BLINK"
-local SCHEMA_SIGNATURE = "0e1d92c5ebbd462d"
+local SCHEMA_SIGNATURE = "440960d7d1b1a211"
 local REMOTE_NAMES = table.freeze({ Reliable = BASE_EVENT_NAME .. "_RELIABLE_REMOTE", Unreliable = BASE_EVENT_NAME .. "_UNRELIABLE_REMOTE" })
 local SendSize = 64
 local SendOffset = 0
@@ -529,16 +529,16 @@ local MAX_EVENTS_PER_PACKET = 64
 local MAX_INSTANCES_PER_PACKET = 256
 local SerdesEvent = "?"
 local SerdesThread: thread?
-Queue.Reliable[2] = table.create(256)
-EventNames.Reliable[2] = "PlaySound"
 Queue.Reliable[3] = table.create(256)
-EventNames.Reliable[3] = "RunTween"
+EventNames.Reliable[3] = "PlaySound"
 Queue.Reliable[4] = table.create(256)
-EventNames.Reliable[4] = "QueueTween"
+EventNames.Reliable[4] = "RunTween"
 Queue.Reliable[5] = table.create(256)
-EventNames.Reliable[5] = "PauseTween"
+EventNames.Reliable[5] = "QueueTween"
 Queue.Reliable[6] = table.create(256)
-EventNames.Reliable[6] = "StopTween"
+EventNames.Reliable[6] = "PauseTween"
+Queue.Reliable[7] = table.create(256)
+EventNames.Reliable[7] = "StopTween"
 export type Sound_PlaySoundData = { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }
 export type Tween_EasingStyle = ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic")
 export type Tween_EasingDirection = ("In" | "Out" | "InOut")
@@ -560,6 +560,12 @@ function SerdesFunctions.Pleek_WriteEVENT_TestRage(Value: nil): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 1)
+end
+
+function SerdesFunctions.Pleek_WriteEVENT_TestRole(Value: nil): ()
+	-- Allocate BLOCK: 1 bytes
+	local BLOCK_START = Allocate(1)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 2)
 end
 
 function SerdesFunctions.Sound_ReadEVENT_PlaySound(): ({ Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? })
@@ -800,6 +806,9 @@ if not RunService:IsRunning() then
 			Fire = NOOP
 		},
 		TestRage = {
+			Fire = NOOP
+		},
+		TestRole = {
 			Fire = NOOP
 		},
 	},
@@ -1066,77 +1075,77 @@ local function DecodeReliable(): ()
 	local Index = buffer.readu8(RecieveBuffer, RecieveCursor)
 	RecieveCursor += 1
 	Decoding = Index
-	if Index == 2 then
+	if Index == 3 then
 		local Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? } = SerdesFunctions.Sound_ReadEVENT_PlaySound()
-		local BOUND_LISTENER = Events.Reliable[2] :: ((...any) -> ())?
-		if BOUND_LISTENER ~= nil then
-			SerdesEvent = "PlaySound"
-			Decoding = -2 - Index
-			BOUND_LISTENER(Value)
-		else
-			if #Queue.Reliable[2] < 256 then
-				table.insert(Queue.Reliable[2], table.pack(Value))
-				if #Queue.Reliable[2] == 256 then
-					warn("[BlinkBlox]: \"PlaySound\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
-				end
-			end
-		end
-	elseif Index == 3 then
-		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_RunTween()
 		local BOUND_LISTENER = Events.Reliable[3] :: ((...any) -> ())?
 		if BOUND_LISTENER ~= nil then
-			SerdesEvent = "RunTween"
+			SerdesEvent = "PlaySound"
 			Decoding = -2 - Index
 			BOUND_LISTENER(Value)
 		else
 			if #Queue.Reliable[3] < 256 then
 				table.insert(Queue.Reliable[3], table.pack(Value))
 				if #Queue.Reliable[3] == 256 then
-					warn("[BlinkBlox]: \"RunTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+					warn("[BlinkBlox]: \"PlaySound\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
 				end
 			end
 		end
 	elseif Index == 4 then
-		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_QueueTween()
+		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_RunTween()
 		local BOUND_LISTENER = Events.Reliable[4] :: ((...any) -> ())?
 		if BOUND_LISTENER ~= nil then
-			SerdesEvent = "QueueTween"
+			SerdesEvent = "RunTween"
 			Decoding = -2 - Index
 			BOUND_LISTENER(Value)
 		else
 			if #Queue.Reliable[4] < 256 then
 				table.insert(Queue.Reliable[4], table.pack(Value))
 				if #Queue.Reliable[4] == 256 then
-					warn("[BlinkBlox]: \"QueueTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+					warn("[BlinkBlox]: \"RunTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
 				end
 			end
 		end
 	elseif Index == 5 then
-		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_PauseTween()
+		local Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} } = SerdesFunctions.Tween_ReadEVENT_QueueTween()
 		local BOUND_LISTENER = Events.Reliable[5] :: ((...any) -> ())?
 		if BOUND_LISTENER ~= nil then
-			SerdesEvent = "PauseTween"
+			SerdesEvent = "QueueTween"
 			Decoding = -2 - Index
 			BOUND_LISTENER(Value)
 		else
 			if #Queue.Reliable[5] < 256 then
 				table.insert(Queue.Reliable[5], table.pack(Value))
 				if #Queue.Reliable[5] == 256 then
-					warn("[BlinkBlox]: \"PauseTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+					warn("[BlinkBlox]: \"QueueTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
 				end
 			end
 		end
 	elseif Index == 6 then
-		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_StopTween()
+		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_PauseTween()
 		local BOUND_LISTENER = Events.Reliable[6] :: ((...any) -> ())?
 		if BOUND_LISTENER ~= nil then
-			SerdesEvent = "StopTween"
+			SerdesEvent = "PauseTween"
 			Decoding = -2 - Index
 			BOUND_LISTENER(Value)
 		else
 			if #Queue.Reliable[6] < 256 then
 				table.insert(Queue.Reliable[6], table.pack(Value))
 				if #Queue.Reliable[6] == 256 then
+					warn("[BlinkBlox]: \"PauseTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
+				end
+			end
+		end
+	elseif Index == 7 then
+		local Value: { Instance: Instance? } = SerdesFunctions.Tween_ReadEVENT_StopTween()
+		local BOUND_LISTENER = Events.Reliable[7] :: ((...any) -> ())?
+		if BOUND_LISTENER ~= nil then
+			SerdesEvent = "StopTween"
+			Decoding = -2 - Index
+			BOUND_LISTENER(Value)
+		else
+			if #Queue.Reliable[7] < 256 then
+				table.insert(Queue.Reliable[7], table.pack(Value))
+				if #Queue.Reliable[7] == 256 then
 					warn("[BlinkBlox]: \"StopTween\" has 256 events waiting for a listener, and later ones are dropped until one connects. Did you forget to implement a listener?")
 				end
 			end
@@ -1237,33 +1246,19 @@ Returns.Pleek = {
 			Commit()
 		end
 	},
+	TestRole = {
+		Fire = function(Value: nil): ()
+			Begin()
+			SerdesFunctions.Pleek_WriteEVENT_TestRole(Value)
+			Commit()
+		end
+	},
 }
 Returns.Sound = {
 	PlaySound = {
 		On = function(Listener: (Value: { Parent: BasePart?, Channel: string, Asset: string, DestroyDelay: number? }) -> ()): () -> ()
-			if Events.Reliable[2] ~= nil then
-				warn("[BlinkBlox]: \"PlaySound\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
-			end
-			Events.Reliable[2] = Listener
-			local Pending = Queue.Reliable[2]
-			Queue.Reliable[2] = {}
-			for _, Arguments in Pending do
-				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
-				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
-			end
-			return function (): ()
-				if Events.Reliable[2] == Listener then
-					Events.Reliable[2] = nil
-				end
-			end
-		end
-	},
-}
-Returns.Tween = {
-	RunTween = {
-		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
 			if Events.Reliable[3] ~= nil then
-				warn("[BlinkBlox]: \"RunTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"PlaySound\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[3] = Listener
 			local Pending = Queue.Reliable[3]
@@ -1279,10 +1274,12 @@ Returns.Tween = {
 			end
 		end
 	},
-	QueueTween = {
+}
+Returns.Tween = {
+	RunTween = {
 		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
 			if Events.Reliable[4] ~= nil then
-				warn("[BlinkBlox]: \"QueueTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"RunTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[4] = Listener
 			local Pending = Queue.Reliable[4]
@@ -1298,10 +1295,10 @@ Returns.Tween = {
 			end
 		end
 	},
-	PauseTween = {
-		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+	QueueTween = {
+		On = function(Listener: (Value: { Instance: Instance?, Info: { Time: number, EasingStyle: ("Linear" | "Sine" | "Back" | "Quad" | "Quart" | "Quint" | "Bounce" | "Elastic" | "Exponential" | "Circular" | "Cubic"), EasingDirection: ("In" | "Out" | "InOut"), RepeatCount: number, Reverses: boolean, DelayTime: number }, Properties: {[string]: any} }) -> ()): () -> ()
 			if Events.Reliable[5] ~= nil then
-				warn("[BlinkBlox]: \"PauseTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"QueueTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[5] = Listener
 			local Pending = Queue.Reliable[5]
@@ -1317,10 +1314,10 @@ Returns.Tween = {
 			end
 		end
 	},
-	StopTween = {
+	PauseTween = {
 		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
 			if Events.Reliable[6] ~= nil then
-				warn("[BlinkBlox]: \"StopTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+				warn("[BlinkBlox]: \"PauseTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
 			end
 			Events.Reliable[6] = Listener
 			local Pending = Queue.Reliable[6]
@@ -1332,6 +1329,25 @@ Returns.Tween = {
 			return function (): ()
 				if Events.Reliable[6] == Listener then
 					Events.Reliable[6] = nil
+				end
+			end
+		end
+	},
+	StopTween = {
+		On = function(Listener: (Value: { Instance: Instance? }) -> ()): () -> ()
+			if Events.Reliable[7] ~= nil then
+				warn("[BlinkBlox]: \"StopTween\" already has a listener. SingleSync keeps only the newest one, and the replaced listener's disconnect stops working.")
+			end
+			Events.Reliable[7] = Listener
+			local Pending = Queue.Reliable[7]
+			Queue.Reliable[7] = {}
+			for _, Arguments in Pending do
+				local ListenerRan: boolean, ListenerFailure: any = pcall(Listener, table.unpack(Arguments, 1, Arguments.n))
+				if not ListenerRan then task.spawn(error, ListenerFailure, 0) end
+			end
+			return function (): ()
+				if Events.Reliable[7] == Listener then
+					Events.Reliable[7] = nil
 				end
 			end
 		end

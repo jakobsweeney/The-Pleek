@@ -6,10 +6,12 @@ export type Phase = "Waiting" | "Intermission" | "Playing" | "Ended"
 export type Role = "Pleek" | "Survivor"
 
 return table.freeze({
-	-- false turns rounds off and spawns everyone as the Pleek, to test movement.
+	-- false turns rounds off, to test alone. Everyone then spawns as TestRole.
 	-- Change it in this file, not in Studio: Rojo does not notice changes made there.
 	Enabled = true,
-	-- Shows testers the button that enrages the Pleek.
+	TestRole = "Survivor" :: Role,
+	-- Shows testers the buttons that enrage the Pleek and, with rounds off, switch
+	-- between the Pleek and a survivor.
 	TestButtons = false,
 	-- Seconds the Pleek takes to reach its top speed while rounds are off.
 	TestSpeedUpLength = 60,
@@ -32,6 +34,9 @@ return table.freeze({
 	ReviveProductId = 0,
 	-- When the last survivor is caught, the round waits this long for a revive.
 	ReviveTime = 10,
+
+	-- Bodies stay until the next round. With more than this, the oldest disappears.
+	MaxBodies = 20,
 
 	-- CollectionService tags on the parts players are moved to.
 	SurvivorSpawnTag = "SurvivorSpawn",

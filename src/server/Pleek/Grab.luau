@@ -27,6 +27,7 @@ local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
 local GrabTarget = require(ReplicatedStorage.Util.GrabTarget)
 local ThrowSwing = require(ReplicatedStorage.Util.ThrowSwing)
 
+local Solid = require(ServerStorage.Scene.Bodies.Solid)
 local Rig = require(ServerStorage.Scene.Pleek.Rig)
 local Suppression = require(ServerStorage.Scene.Pleek.Suppression)
 local Thrown = require(ServerStorage.Scene.Pleek.Thrown)
@@ -53,6 +54,7 @@ for _, group in { PLEEK_GROUP, HELD_GROUP } do
 	end
 end
 PhysicsService:CollisionGroupSetCollidable(PLEEK_GROUP, Thrown.COLLISION_GROUP, false)
+PhysicsService:CollisionGroupSetCollidable(PLEEK_GROUP, Solid.COLLISION_GROUP, false)
 
 -- Someone who is carried must not push the Pleek out of walls. Groups can be
 -- added later, so this runs again for every grab.

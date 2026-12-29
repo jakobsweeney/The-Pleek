@@ -53,13 +53,19 @@ end
 
 --[=[
 	Places the dummies once. Later calls do nothing.
+
+	@param spawns { BasePart } -- Where to put them. When empty, in front of the Pleek.
 ]=]
-function Dummies.Start(pleek: CFrame)
+function Dummies.Start(pleek: CFrame, spawns: { BasePart })
 	if hasStarted then
 		return
 	end
 	hasStarted = true
 	for index = 1, COUNT do
+		if #spawns > 0 then
+			task.spawn(placeDummy, index, spawns[(index - 1) % #spawns + 1].CFrame)
+			continue
+		end
 		local side = (index - (COUNT + 1) / 2) * SPACING
 		local position = findFloor((pleek * CFrame.new(side, 0, -DISTANCE)).Position)
 		-- Facing the Pleek.

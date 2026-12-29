@@ -16,3 +16,11 @@ event TestRage {
 	Call: SingleSync,
 	Rate: 2,
 }
+
+-- The test button that switches between the Pleek and a survivor while rounds are off.
+event TestRole {
+	From: Client,
+	Type: Reliable,
+	Call: SingleSync,
+	Rate: 2,
+}

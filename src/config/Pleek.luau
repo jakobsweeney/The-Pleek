@@ -88,6 +88,8 @@ local Pleek = {
 	-- How long it takes to pull a survivor into the hands.
 	PullInTime = 0.18,
 	GrabCooldown = 1.2,
+	-- How long a thrown survivor stays limp after the first hit.
+	LandedTime = 1,
 	-- How long the shield lasts after getting up from a throw or slipping free.
 	ShieldTime = 5,
 	-- A survivor who is not thrown by then slips free.

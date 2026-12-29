@@ -1,6 +1,6 @@
 --!strict
 
-export type ActionName = "Interact" | "Sprint" | "Dance" | "Suppress" | "TestRage"
+export type ActionName = "Interact" | "Sprint" | "Dance" | "Suppress" | "Dive" | "TestRage" | "TestRole"
 
 export type TouchButton = {
 	Text: string,
@@ -35,9 +35,18 @@ local Actions: { [ActionName]: Action } = {
 		Keyboard = { Enum.KeyCode.Q },
 		Gamepad = { Enum.KeyCode.ButtonL2 },
 	},
-	-- Only for testers. Front/TestButtons names this key.
+	-- Only for survivors.
+	Dive = {
+		Keyboard = { Enum.KeyCode.F },
+		Gamepad = { Enum.KeyCode.ButtonB },
+		Touch = { Text = "Dive", Position = UDim2.new(1, -70, 1, -260), Size = 64 },
+	},
+	-- Only for testers. Front/TestButtons names these keys.
 	TestRage = {
 		Keyboard = { Enum.KeyCode.K },
+	},
+	TestRole = {
+		Keyboard = { Enum.KeyCode.J },
 	},
 }
 

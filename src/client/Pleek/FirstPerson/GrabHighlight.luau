@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local PleekConfig = require(ReplicatedStorage.Configs.Pleek)
+local RoundConfig = require(ReplicatedStorage.Configs.Round)
 local GrabTarget = require(ReplicatedStorage.Util.GrabTarget)
 
 export type GrabHighlight = {
@@ -37,7 +38,7 @@ local function getTargets(): { Model }
 		end
 	end
 	-- Roles stay for a moment after the round is decided.
-	if Workspace:GetAttribute("RoundPhase") == "Playing" then
+	if Workspace:GetAttribute("RoundPhase") == "Playing" or not RoundConfig.Enabled then
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			if character and player:GetAttribute("Role") == "Survivor" then

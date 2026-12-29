@@ -28,6 +28,7 @@ local Log = require(Util.Debug).Log
 local Timer = require(Util.Runtime).Timer
 local RoundConfig = require(Configs.Round)
 
+local Bodies = require(ServerStorage.Scene.Bodies)
 local Control = require(ServerStorage.Scene.Pleek.Control)
 local Grab = require(ServerStorage.Scene.Pleek.Grab)
 local Rage = require(ServerStorage.Scene.Pleek.Rage)
@@ -233,6 +234,7 @@ local function playRound()
 		return
 	end
 
+	Bodies.Clear()
 	local pleek = ready[random:NextInteger(1, #ready)]
 	local survivors: Survivors = {}
 	for _, player in ready do

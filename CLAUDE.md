@@ -134,7 +134,7 @@ Client modules must obey these ownership boundaries:
 
 Server-owned systems and the generated BlinkBlox server module. Gameplay code
 must validate state and client intent on the server; the client is untrusted.
-It contains the generated `Net.luau`, `Round/` and `Pleek/`.
+It contains the generated `Net.luau`, `Round/`, `Pleek/`, `Doors/` and `Bodies/`.
 
 #### Server folder organization
 
@@ -224,6 +224,8 @@ Reusable modules available to both realms:
 - `Replicated/` -- shared replicated wrappers such as tweens
 - `Runtime/` -- steppers, timers, and raw library operations
 - `GrabTarget.luau` -- which survivor a Pleek would pick up right now
+- `DoorKit.luau` -- how a door and its buttons belong together, and how far it is open
+- `Upright.luau` -- where a character stands after lying or tumbling
 - `ThrowSwing.luau` -- where a survivor is during the wind-up and the throw
 - `Maid.luau` -- connection and object cleanup
 - `Value.luau` -- observable typed state
@@ -853,6 +855,16 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/config/Pleek.luau` -- speed, attack, model size, animation IDs
 - `src/server/Round/init.luau` -- round loop, role pick, win conditions
 - `src/server/Round/Revives.luau` -- sells revives; owns the only ProcessReceipt
+- `src/config/Survivor.luau` -- the dive and the slowdown of survivors
+- `src/client/Survivor/FirstPersonView.luau` -- locks survivors to first person
+- `src/client/Survivor/Dive.luau` -- the dive and the slide after it
+- `src/client/Survivor/Handheld.luau` -- makes that view look filmed with a camcorder
+- `src/client/Survivor/Flinch.luau` -- lets the view react to pain and landings
+- `src/client/Survivor/ViewShake.luau` -- knocks and shakes the view of a survivor
+- `src/server/Bodies/init.luau` -- limp bodies of dead survivors, kept until the next round
+- `src/server/Bodies/Joints.luau` -- connects a body again that fell apart
+- `src/server/Bodies/Solid.luau` -- gives every part of a body its own collision
+- `src/server/Round/Injury.luau` -- slows hurt survivors down for a while
 - `src/server/Round/SurvivorSpeed.luau` -- running speed of everyone but the Pleek
 - `src/server/Pleek/Rig.luau` -- makes the prefab controllable
 - `src/server/Pleek/Grab.luau` -- grabbing, carrying and throwing, input through a Tool
@@ -861,7 +873,7 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/server/Pleek/Shield.luau` -- keeps the Pleek off a survivor for a few seconds
 - `src/server/Pleek/Dummies.luau` -- stand-ins for survivors in the test mode
 - `src/server/Pleek/Control.luau` -- swaps a player into the Pleek
-- `src/server/Pleek/Sandbox.luau` -- movement test mode, see below
+- `src/server/Pleek/Sandbox.luau` -- test mode, see below
 - `src/server/Pleek/Speed.luau` -- how fast the Pleek may go
 - `src/server/Pleek/Rage.luau` -- the enraged Pleek of the last seconds
 - `src/server/Pleek/RageTest.luau` -- lets testers enrage the Pleek
@@ -872,7 +884,7 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/Grip.luau` -- where a carried survivor is, and the wind-up
 - `src/client/Pleek/HoldPose.luau` -- arms of a carrying Pleek seen from outside
 - `src/client/Pleek/FirstPerson/init.luau` -- the Pleek player's view
-- `src/client/Pleek/FirstPerson/Look.luau` -- mouse, stick and touch to a direction
+- `src/client/Core/Player/Look.luau` -- mouse, stick and touch to a direction
 - `src/client/Pleek/FirstPerson/Handover.luau` -- the moment between letting go and the server's throw
 - `src/client/Pleek/FirstPerson/Limbs.luau` -- keeps loose limbs attached while carried
 - `src/client/Pleek/FirstPerson/GrabHighlight.luau` -- outlines who can be picked up
@@ -886,7 +898,6 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/Feet/Footsteps.luau` -- step sounds, silences Roblox's own
 - `src/client/Pleek/Voice.luau` -- body loops and occasional calls
 - `src/client/Pleek/RageView.luau` -- the red, shaking view during the rage
-- `src/client/Pleek/SurvivorRageView.luau` -- shows that view to survivors
 - `src/client/Pleek/GetUp.luau` -- lets a thrown player run again at once
 - `src/client/Pleek/Blackout.luau` -- turns the lights of the map off while suppressed
 - `src/client/Pleek/Glow.luau` -- fades the glow while suppressed
@@ -894,13 +905,21 @@ The Pleek is player-controlled, there is no monster AI.
 - `src/client/Pleek/SoundFolders.luau` -- finds the Sound objects in Content
 - `src/client/Pleek/Jiggle/init.luau` -- which parts wobble and how much; runs SmartBone2
 - `src/client/Pleek/Jiggle/Chains.luau` -- connects the bones to SmartBone2
+- `src/config/Doors.luau` -- times, tags, light colors and sounds of the doors
+- `src/server/Doors/init.luau` -- doors that survivors can shut
+- `src/server/Doors/ClearDoorway.luau` -- moves people out of a closing door
+- `src/server/Doors/Doorway.luau` -- measures a door and blocks its doorway
+- `src/client/Doors/Slide.luau` -- shows doors moving, with their sounds
+- `src/client/Doors/Buttons.luau` -- the lights and buttons around a door
+- `src/client/Doors/DoorSound.luau` -- finds and plays the sounds of a door
+- `src/client/Doors/Prompts.luau` -- shows the prompts to survivors only
 - `src/client/Front/TestButtons.luau` -- buttons that only testers see
 - `src/client/Front/SuppressionButton.luau` -- shows the ability and its cooldown
 - `src/client/Front/ReviveButton.luau` -- buy button for caught players
 - `src/client/Front/RoundHud.luau` -- role and timer text
 
 Set `Enabled = false` in `src/config/Round.luau` to turn rounds off. Everyone then
-spawns as the Pleek, so movement can be tested alone.
+spawns as `TestRole`, and testers can switch with a button while `TestButtons` is on.
 
 The place file must provide:
 
@@ -911,6 +930,9 @@ The place file must provide:
   `Loops`, `Calls` and `Scream`
 - SmartBone2 anywhere in `ReplicatedStorage`; without it nothing wobbles
 - parts tagged `SurvivorSpawn` and `PleekSpawn` in the map
+- doors: copies of `maps/Shutter.rbxm`. The part or model that moves is tagged `Door`
+  and placed shut; buttons in the same model are tagged `DoorButton`, and parts called
+  `Light` show the state. The attribute `OpensDown` lets it sink into the floor
 - normal `SpawnLocation`s in the lobby, for caught players and late joiners
 
 State is replicated through attributes: `RoundPhase`, `RoundEndsAt` and

@@ -2,8 +2,8 @@
 -- Footsteps
 
 --[=[
-	Plays a sound at a foot when it lands, and silences the walking sounds that
-	Roblox gives every character.
+	Plays a sound at a foot when it lands, which survivors nearby also feel. Silences
+	the walking sounds that Roblox gives every character.
 
 	Every step plays one random sound from each folder in
 	ReplicatedStorage.Content.Sounds.Pleek. A suppressed Pleek makes none.
@@ -22,6 +22,7 @@ local PleekConfig = require(Configs.Pleek)
 local Stepper = require(Util.Runtime).Stepper
 
 local SoundFolders = require(ReplicatedStorage.Scene.Pleek.SoundFolders)
+local ViewShake = require(ReplicatedStorage.Scene.Survivor.ViewShake)
 
 local Targets = require("./Targets")
 
@@ -43,6 +44,9 @@ local MIN_VOLUME = 0.35
 local PITCH_CHANGE = 0.12
 -- Seconds until a played sound is removed. Leaves time for echo and reverb.
 local SOUND_LIFETIME = 6
+-- How hard a step knocks the view of a survivor, and up to how many studs away.
+local THUD_STRENGTH = 0.6
+local THUD_RANGE = 45
 
 local DEFAULT_SOUNDS: { [string]: boolean } = {
 	Running = true,
@@ -122,6 +126,7 @@ function Footsteps.Update(footsteps: Footsteps, feet: { Targets.Foot }, velocity
 		if footsteps.InAir[foot] and not isInAir and not isSilent then
 			local volume = math.clamp(velocity.Magnitude / PleekConfig.WalkSpeed, MIN_VOLUME, 1)
 			playStep(footsteps.Layers, foot.Target, volume)
+			ViewShake.Thud(foot.Target.WorldPosition, THUD_STRENGTH * volume, THUD_RANGE)
 		end
 		footsteps.InAir[foot] = isInAir
 	end

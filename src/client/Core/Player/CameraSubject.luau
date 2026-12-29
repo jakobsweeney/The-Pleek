@@ -5,10 +5,11 @@
 	Points the camera at the local player's character, every time they get one.
 
 	Roblox does not do this for a character the server sets directly, like the
-	Pleek, and the camera then stays where the old character disappeared. The Pleek's
-	first-person view takes the camera over from here.
+	Pleek, and the camera then stays where the old character disappeared. The
+	first-person views take the camera over from here.
 ]=]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -38,7 +39,8 @@ Character.BindToCharacter(function(character, robloxHumanoid)
 	end
 	task.wait(CHECK_DELAY)
 	local camera = Workspace.CurrentCamera
-	if not camera or Character.GetCharacter() ~= character then
+	local isFirstPerson = Players.LocalPlayer:GetAttribute("Role") == "Survivor"
+	if not camera or isFirstPerson or Character.GetCharacter() ~= character then
 		return
 	end
 	if camera.CameraSubject ~= humanoid or camera.CameraType ~= Enum.CameraType.Custom then
